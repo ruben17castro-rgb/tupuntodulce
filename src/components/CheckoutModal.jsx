@@ -29,6 +29,23 @@ const CheckoutModal = () => {
         }
     };
 
+    // Reintenta una operación de red antes de darla por fallida (cortes de
+    // conexión breves no deberían perder el pedido).
+    const withRetry = async (fn, attempts = 3, delayMs = 700) => {
+        let lastErr;
+        for (let i = 0; i < attempts; i++) {
+            try {
+                return await fn();
+            } catch (err) {
+                lastErr = err;
+                if (i < attempts - 1) {
+                    await new Promise(resolve => setTimeout(resolve, delayMs));
+                }
+            }
+        }
+        throw lastErr;
+    };
+
     const copyAllBankDetails = () => {
         const text = `Banco: ${bankDetails.bank}\nTipo: ${bankDetails.type}\nNúmero: ${bankDetails.number}\nRUT: ${bankDetails.rut}\nNombre: ${bankDetails.name}\nEmail: ${bankDetails.email}`;
         copyToClipboard(text, 'all');
@@ -87,9 +104,9 @@ const CheckoutModal = () => {
                 total: cartTotal
             };
             try {
-                await saveOrderFirebase(orderData);
+                await withRetry(() => saveOrderFirebase(orderData));
             } catch (firebaseErr) {
-                console.error("Error al guardar el pedido en Firebase:", firebaseErr);
+                console.error("Error al guardar el pedido en Firebase (tras reintentos):", firebaseErr);
                 // Si falla Firebase, agregamos una nota discreta al final del mensaje de WhatsApp para que el admin lo sepa
                 const extraMsg = "%0A%0A_⚠️ Msje automático interno: Este pedido NO quedó guardado en el Panel Administrativo. Por favor, regístralo manualmente._";
                 finalUrl = `https://wa.me/${cleanPhone}?text=${message}${extraMsg}`;
@@ -104,7 +121,7 @@ const CheckoutModal = () => {
 
             // AWAIT the network request so the browser doesn't kill it when we navigate away
             try {
-                await discountStock(itemsToDiscount);
+                await withRetry(() => discountStock(itemsToDiscount), 2);
             } catch (stockErr) {
                 console.error("Non-critical error: could not discount stock", stockErr);
             }
