@@ -107,9 +107,11 @@ const CheckoutModal = () => {
                 await withRetry(() => saveOrderFirebase(orderData));
             } catch (firebaseErr) {
                 console.error("Error al guardar el pedido en Firebase (tras reintentos):", firebaseErr);
-                // Si falla Firebase, agregamos una nota discreta al final del mensaje de WhatsApp para que el admin lo sepa
-                const extraMsg = "%0A%0A_⚠️ Msje automático interno: Este pedido NO quedó guardado en el Panel Administrativo. Por favor, regístralo manualmente._";
-                finalUrl = `https://wa.me/${cleanPhone}?text=${message}${extraMsg}`;
+                // Si falla Firebase (incluso tras los reintentos), anteponemos una alerta
+                // bien visible al INICIO del mensaje (no al final) para que se vea en la
+                // vista previa/notificación de WhatsApp y no pase desapercibida.
+                const warningMsg = "🚨🚨🚨 *PEDIDO NO GUARDADO EN EL PANEL — REGISTRAR MANUAL* 🚨🚨🚨%0A%0A";
+                finalUrl = `https://wa.me/${cleanPhone}?text=${warningMsg}${message}`;
             }
 
             // 2. Discount stock (Sync with storage)
