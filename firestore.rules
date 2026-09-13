@@ -1,10 +1,56 @@
 rules_version = '2';
 
 service cloud.firestore {
+
+    // Valida que una actualización del array 'packs' solo baje el stock de
+    // cada pack (nunca lo suba) y no toque id/nombre/precio ni agregue o
+    // quite packs. Las Security Rules no permiten loops ni recursión sobre
+    // listas, así que se revisa cada índice de forma explícita (hasta 20
+    // packs por producto, más que suficiente para este catálogo).
+    function packOk(oldPacks, newPacks, idx) {
+      return idx >= newPacks.size()
+        || (
+          oldPacks[idx].id == newPacks[idx].id
+          && oldPacks[idx].name == newPacks[idx].name
+          && oldPacks[idx].price == newPacks[idx].price
+          && newPacks[idx].stock is int
+          && newPacks[idx].stock >= 0
+          && newPacks[idx].stock <= oldPacks[idx].stock
+        );
+    }
+
+    function packsOnlyLowerStock(oldPacks, newPacks) {
+      return oldPacks is list && newPacks is list
+        && oldPacks.size() == newPacks.size()
+        && newPacks.size() <= 20
+        && packOk(oldPacks, newPacks, 0)
+        && packOk(oldPacks, newPacks, 1)
+        && packOk(oldPacks, newPacks, 2)
+        && packOk(oldPacks, newPacks, 3)
+        && packOk(oldPacks, newPacks, 4)
+        && packOk(oldPacks, newPacks, 5)
+        && packOk(oldPacks, newPacks, 6)
+        && packOk(oldPacks, newPacks, 7)
+        && packOk(oldPacks, newPacks, 8)
+        && packOk(oldPacks, newPacks, 9)
+        && packOk(oldPacks, newPacks, 10)
+        && packOk(oldPacks, newPacks, 11)
+        && packOk(oldPacks, newPacks, 12)
+        && packOk(oldPacks, newPacks, 13)
+        && packOk(oldPacks, newPacks, 14)
+        && packOk(oldPacks, newPacks, 15)
+        && packOk(oldPacks, newPacks, 16)
+        && packOk(oldPacks, newPacks, 17)
+        && packOk(oldPacks, newPacks, 18)
+        && packOk(oldPacks, newPacks, 19);
+    }
+
   match /databases/{database}/documents {
 
     // Productos: lectura pública. Crear/eliminar solo admin autenticado.
-    // El público (checkout) solo puede ACTUALIZAR el campo 'stock' y nunca subirlo.
+    // El público (checkout) solo puede ACTUALIZAR el stock: el campo 'stock'
+    // (productos sin packs) o el array 'packs' (solo bajando el stock de
+    // cada pack), y nunca subirlo.
     match /productos/{id} {
       allow read: if true;
       allow create, delete: if request.auth != null;
@@ -14,6 +60,10 @@ service cloud.firestore {
           && request.resource.data.stock is int
           && request.resource.data.stock >= 0
           && request.resource.data.stock <= resource.data.stock
+        )
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['packs'])
+          && packsOnlyLowerStock(resource.data.packs, request.resource.data.packs)
         );
     }
 
