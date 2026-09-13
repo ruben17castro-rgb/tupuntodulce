@@ -1215,7 +1215,7 @@ const AdminDashboard = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {filteredOrders.map(order => (
+                                    {orders.map(order => (
                                         <tr key={order.id} style={{ borderBottom: '1px solid #eee' }}>
                                             <td style={{ padding: '15px', verticalAlign: 'top', fontSize: '0.9rem' }}>
                                                 {new Date(order.createdAt).toLocaleDateString('es-CL')}<br/>
@@ -1265,7 +1265,7 @@ const AdminDashboard = () => {
                             </table>
 
                     <div className="orders-mobile print-only-hide">
-                        {filteredOrders.map(order => (
+                        {orders.map(order => (
                             <div key={order.id} className="mobile-order-card">
                                 <div className="moc-header">
                                     <span className="moc-date">{new Date(order.createdAt).toLocaleDateString('es-CL')} {new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</span>
@@ -1310,9 +1310,9 @@ const AdminDashboard = () => {
                     </>
                     )}
 
-                    {filteredOrders.length === 0 && !showReport && (
+                    {orders.length === 0 && !showReport && (
                         <div style={{ padding: '40px', textAlign: 'center', color: '#999' }}>
-                            No hay pedidos registrados en {formattedPeriod.replace(/^(de|del)\s*/i, '')}.
+                            No hay pedidos registrados.
                         </div>
                     )}
                 </div>
