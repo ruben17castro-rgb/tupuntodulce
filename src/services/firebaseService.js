@@ -69,7 +69,7 @@ const mapToFirestore = (data) => {
 /**
  * Escucha cambios en los productos en tiempo real
  */
-export const subscribeToProducts = (callback) => {
+export const subscribeToProducts = (callback, onError) => {
     // Ordenamos por el nombre real en Firestore
     const q = query(collection(db, PRODUCTS_COLLECTION), orderBy("nombre", "asc"));
     return onSnapshot(q, (snapshot) => {
@@ -77,6 +77,7 @@ export const subscribeToProducts = (callback) => {
         callback(products);
     }, (error) => {
         console.error("Error subscribing to products:", error);
+        if (onError) onError(error);
     });
 };
 

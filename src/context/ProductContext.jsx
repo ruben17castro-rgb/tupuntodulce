@@ -14,18 +14,33 @@ import { ProductContext } from './ProductContextCore';
 export const ProductProvider = ({ children }) => {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const retryProducts = useCallback(() => {
+        setLoadError(false);
+        setLoading(true);
+        setAttempt(value => value + 1);
+    }, []);
 
     useEffect(() => {
         // Suscribirse a cambios en tiempo real desde Firebase
+        const timer = setTimeout(() => setLoadError(true), 15000);
         const unsubscribe = subscribeToProducts((data) => {
+            clearTimeout(timer);
             setProducts(data);
+            setLoadError(false);
             setLoading(false);
+        }, () => {
+            clearTimeout(timer);
+            setLoading(false);
+            setLoadError(true);
         });
 
         return () => {
+            clearTimeout(timer);
             if (unsubscribe) unsubscribe();
         };
-    }, []);
+    }, [attempt]);
 
     const addProduct = useCallback(async (product) => {
         try {
@@ -85,12 +100,14 @@ export const ProductProvider = ({ children }) => {
     const contextValue = useMemo(() => ({
         products,
         loading,
+        loadError,
+        retryProducts,
         addProduct,
         updateProduct,
         removeProduct,
         toggleStatus,
         discountStock
-    }), [products, loading, addProduct, updateProduct, removeProduct, toggleStatus, discountStock]);
+    }), [products, loading, loadError, retryProducts, addProduct, updateProduct, removeProduct, toggleStatus, discountStock]);
 
     return (
         <ProductContext.Provider value={contextValue}>

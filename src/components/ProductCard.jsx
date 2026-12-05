@@ -51,6 +51,8 @@ const ProductCard = ({ product, onSelect }) => {
                 <motion.img
                     key={`img-${productId}`}
                     src={product.image}
+                    loading="lazy"
+                    decoding="async"
                     alt={product.name}
                     className="product-image"
                     whileHover={{ scale: 1.05 }}

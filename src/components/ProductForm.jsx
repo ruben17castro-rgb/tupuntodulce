@@ -63,7 +63,7 @@ const ProductForm = ({ product, onSave, onCancel }) => {
             try {
                 setUploading(true);
                 // Redimensiona a máx 1200px y comprime (calidad 0.8) -> base64
-                const optimizedImage = await optimizeImage(file, 1200, 0.8);
+                const optimizedImage = await optimizeImage(file, 900, 0.7);
                 setFormData(prev => ({ ...prev, image: optimizedImage }));
             } catch (error) {
                 console.error("Error optimizing image:", error);
