@@ -14,6 +14,7 @@ import {
     serverTimestamp
 } from "firebase/firestore";
 import { db } from "../firebase/config";
+import { readProductImages, additionalProductImages } from '../utils/productImages';
 
 const PRODUCTS_COLLECTION = "productos";
 const ORDERS_COLLECTION = "pedidos";
@@ -29,6 +30,7 @@ const mapFromFirestore = (doc) => {
         description: data.descripcion || '',
         price: Number(data.precio) || 0,
         image: data.imagen || '',
+        images: readProductImages(data.imagen, data.imagenesAdicionales),
         stock: Number(data.stock) || 0,
         active: data.activo ?? true,
         hasPacks: Boolean(data.hasPacks),
@@ -52,6 +54,7 @@ const mapToFirestore = (data) => {
         descripcion: data.description || '',
         precio: Number(data.price) || 0,
         imagen: data.image || '',
+        imagenesAdicionales: additionalProductImages(data.images),
         stock: Number(data.stock) || 0,
         activo: data.active ?? true,
         hasPacks: Boolean(data.hasPacks),

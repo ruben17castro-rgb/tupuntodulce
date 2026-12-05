@@ -8,6 +8,7 @@ const ProductForm = ({ product, onSave, onCancel }) => {
         price: '',
         description: '',
         image: '',
+        images: [],
         stock: 0,
         active: true,
         hasPacks: false,
@@ -20,6 +21,7 @@ const ProductForm = ({ product, onSave, onCancel }) => {
         if (product) {
             setFormData({
                 ...product,
+                images: Array.isArray(product.images) && product.images.length ? product.images : (product.image ? [product.image] : []),
                 stock: product.stock !== undefined ? product.stock : 0,
                 hasPacks: Boolean(product.hasPacks),
                 packs: Array.isArray(product.packs) ? product.packs : []
@@ -58,16 +60,31 @@ const ProductForm = ({ product, onSave, onCancel }) => {
     };
 
     const handleImageUpload = async (e) => {
-        const file = e.target.files[0];
-        if (file) {
+        const files = Array.from(e.target.files || []);
+        e.target.value = '';
+        if (files.length) {
+            if (formData.images.length + files.length > 5) {
+                alert('Puedes agregar hasta 5 fotos por producto.');
+                return;
+            }
             try {
                 setUploading(true);
-                // Redimensiona a máx 1200px y comprime (calidad 0.8) -> base64
-                const optimizedImage = await optimizeImage(file, 900, 0.7);
-                setFormData(prev => ({ ...prev, image: optimizedImage }));
+                const images = [];
+                for (const file of files) {
+                    let image = await optimizeImage(file, 900, 0.7);
+                    if (image.length > 110000) image = await optimizeImage(file, 750, 0.5);
+                    if (image.length > 110000) image = await optimizeImage(file, 600, 0.4);
+                    if (image.length > 150000) throw new Error('No se pudo reducir una de las fotos. Prueba con otra imagen.');
+                    images.push(image);
+                }
+                const nextImages = [...formData.images, ...images];
+                if (nextImages.reduce((sum, image) => sum + image.length, 0) > 850000) {
+                    throw new Error('Las fotos ocupan demasiado espacio. Elimina una foto o vuelve a subir la principal para optimizarla.');
+                }
+                setFormData(prev => ({ ...prev, images: nextImages, image: nextImages[0] || '' }));
             } catch (error) {
                 console.error("Error optimizing image:", error);
-                alert("Error al procesar la imagen.");
+                alert(error.message || 'Error al procesar las imágenes.');
             } finally {
                 setUploading(false);
             }
@@ -77,6 +94,10 @@ const ProductForm = ({ product, onSave, onCancel }) => {
     const handleSubmit = (e) => {
         e.preventDefault();
         try {
+            if (formData.images.reduce((sum, image) => sum + image.length, 0) > 850000) {
+                alert('Las fotos ocupan demasiado espacio. Elimina una foto o vuelve a subir la principal para optimizarla.');
+                return;
+            }
             const cleanPacks = formData.hasPacks
                 ? (formData.packs || [])
                     .filter(p => p && p.name && p.name.trim() !== '')
@@ -91,6 +112,7 @@ const ProductForm = ({ product, onSave, onCancel }) => {
 
             onSave({
                 ...formData,
+                image: formData.images[0] || '',
                 price: finalHasPacks ? 0 : Number(formData.price),
                 stock: finalHasPacks ? 0 : Number(formData.stock),
                 hasPacks: finalHasPacks,
@@ -263,64 +285,32 @@ const ProductForm = ({ product, onSave, onCancel }) => {
                     </div>
 
                     <div style={{ marginBottom: '15px' }}>
-                        <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>Imagen</label>
-
-                        {/* Image Preview */}
-                        {formData.image && (
-                            <div style={{
-                                marginBottom: '10px',
-                                borderRadius: '8px',
-                                overflow: 'hidden',
-                                border: '1px solid #eee',
-                                height: '200px',
-                                width: '100%',
-                                position: 'relative'
-                            }}>
-                                <img
-                                    src={formData.image}
-                                    alt="Preview"
-                                    style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#f9f9f9' }}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setFormData({ ...formData, image: '' })}
-                                    style={{
-                                        position: 'absolute',
-                                        top: '5px',
-                                        right: '5px',
-                                        background: 'rgba(0,0,0,0.5)',
-                                        color: 'white',
-                                        borderRadius: '50%',
-                                        padding: '4px'
-                                    }}
-                                >
-                                    <X size={16} />
-                                </button>
-                            </div>
-                        )}
-
-                        <div style={{
-                            border: '2px dashed #ddd',
-                            borderRadius: '8px',
-                            padding: '20px',
-                            textAlign: 'center',
-                            cursor: 'pointer',
-                            transition: 'border-color 0.2s',
-                            backgroundColor: '#fafafa'
-                        }} onClick={() => !uploading && document.getElementById('fileInput').click()}>
-                            <Upload size={24} color="#999" style={{ marginBottom: '5px' }} />
-                            <p style={{ color: '#666', fontSize: '0.9rem' }}>
-                                {uploading ? 'Procesando imagen...' : 'Click para subir imagen'}
-                            </p>
-                            <input
-                                id="fileInput"
-                                type="file"
-                                accept="image/*"
-                                onChange={handleImageUpload}
-                                disabled={uploading}
-                                style={{ display: 'none' }}
-                            />
+                        <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>Fotos del producto</label>
+                        <p style={{ color: '#666', fontSize: '0.85rem', marginBottom: '10px' }}>Agrega hasta 5 fotos. La primera será la portada del catálogo.</p>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '10px', marginBottom: '10px' }}>
+                            {formData.images.map((image, index) => (
+                                <div key={index} style={{ border: '1px solid #eee', borderRadius: '8px', overflow: 'hidden', padding: '5px' }}>
+                                    <img src={image} alt={`Foto ${index + 1} del producto`} style={{ width: '100%', height: '100px', objectFit: 'cover', borderRadius: '5px' }} />
+                                    {index === 0 ? <p style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Portada</p> : (
+                                        <button type="button" disabled={uploading} onClick={() => setFormData(prev => {
+                                            const images = [...prev.images];
+                                            const [selected] = images.splice(index, 1);
+                                            images.unshift(selected);
+                                            return { ...prev, images, image: images[0] };
+                                        })} style={{ fontSize: '0.8rem', background: 'none', border: 0, color: '#267d75', cursor: 'pointer' }}>Usar de portada</button>
+                                    )}
+                                    <button type="button" disabled={uploading} aria-label={`Eliminar foto ${index + 1}`} onClick={() => setFormData(prev => {
+                                        const images = prev.images.filter((_, i) => i !== index);
+                                        return { ...prev, images, image: images[0] || '' };
+                                    })} style={{ display: 'block', fontSize: '0.8rem', background: 'none', border: 0, color: '#c33', cursor: 'pointer' }}>Eliminar</button>
+                                </div>
+                            ))}
                         </div>
+                        <label style={{ display: 'block', border: '2px dashed #ddd', borderRadius: '8px', padding: '20px', textAlign: 'center', cursor: uploading ? 'wait' : 'pointer', backgroundColor: '#fafafa' }}>
+                            <Upload size={24} color="#999" style={{ marginBottom: '5px' }} />
+                            <span style={{ display: 'block', color: '#666', fontSize: '0.9rem' }}>{uploading ? 'Procesando fotos...' : 'Seleccionar una o varias fotos'}</span>
+                            <input type="file" accept="image/*" multiple onChange={handleImageUpload} disabled={uploading} style={{ position: 'absolute', width: '1px', height: '1px', opacity: 0 }} />
+                        </label>
                     </div>
 
                     <div style={{ marginBottom: '15px' }}>
