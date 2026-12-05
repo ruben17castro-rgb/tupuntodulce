@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
@@ -7,8 +7,8 @@ import { SettingsProvider } from './context/SettingsContext';
 import { CartProvider } from './context/CartContext';
 import CartDrawer from './components/CartDrawer';
 import CheckoutModal from './components/CheckoutModal';
-import AdminDashboard from './pages/AdminDashboard';
-import Login from './pages/Login';
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const Login = lazy(() => import('./pages/Login'));
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
@@ -75,6 +75,7 @@ function App() {
                 <div className="app-wrapper" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
                   <Navbar />
                   <main style={{ flex: 1 }}>
+                    <Suspense fallback={<p style={{ textAlign: 'center', padding: '40px' }}>Cargando...</p>}>
                     <Routes>
                       <Route path="/" element={<Home />} />
                       <Route path="/admin" element={<Login />} />
@@ -97,6 +98,7 @@ function App() {
                         }
                       />
                     </Routes>
+                    </Suspense>
                   </main>
 
                   <footer style={{

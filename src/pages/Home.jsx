@@ -4,15 +4,15 @@ import ProductCard from '../components/ProductCard';
 import ProductDetailModal from '../components/ProductDetailModal';
 import { incrementPageViewsFirebase } from '../services/firebaseService';
 import logo from '../assets/logo.png';
-import alfajorImg from '../assets/alfajor.jpeg';
-import rollitosImg from '../assets/rollitos.jpeg';
-import galletasImg from '../assets/galletas.png';
-import galletas4Img from '../assets/galletas 4.png';
-import galletas5Img from '../assets/galletas 5.png';
-import bgHero from '../assets/galletas matrimonio.png'; /* NEW IMAGE IMPORT */
+import alfajorImg from '../assets/alfajor.webp';
+import rollitosImg from '../assets/rollitos.webp';
+import galletasImg from '../assets/galletas.webp';
+import galletas4Img from '../assets/galletas 4.webp';
+import galletas5Img from '../assets/galletas 5.webp';
+import bgHero from '../assets/galletas matrimonio.webp';
 
 const Home = () => {
-    const { products, loading } = useProducts();
+    const { products, loading, loadError, retryProducts } = useProducts();
     const [selectedProduct, setSelectedProduct] = useState(null);
 
     // Track page views once per session
@@ -230,7 +230,12 @@ const Home = () => {
                 <div className="container">
                     <h2 className="section-title" style={{ fontFamily: 'var(--font-body)' }}>Productos Disponibles</h2>
 
-                    {loading ? (
+                    {loadError ? (
+                        <div role="alert" style={{ textAlign: 'center' }}>
+                            <p>No pudimos cargar los productos. Revisa tu conexión y vuelve a intentarlo.</p>
+                            <button className="btn btn-primary" onClick={retryProducts}>Reintentar</button>
+                        </div>
+                    ) : loading ? (
                         <p style={{ textAlign: 'center' }}>Cargando dulzura...</p>
                     ) : (
                         <div className="products-grid">
