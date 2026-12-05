@@ -10,8 +10,10 @@ const ProductDetailModal = ({ product, onClose }) => {
         ? (product.packs.find(p => (Number(p.stock) || 0) > 0) || product.packs[0])
         : null));
     const [quantity, setQuantity] = useState(1);
+    const [photoIndex, setPhotoIndex] = useState(0);
 
     if (!product) return null;
+    const images = Array.isArray(product.images) && product.images.length ? product.images : (product.image ? [product.image] : []);
 
     const formatPrice = (price) => {
         const val = Number(price) || 0;
@@ -118,15 +120,24 @@ const ProductDetailModal = ({ product, onClose }) => {
                         minHeight: '300px'
                     }}>
                         <img
-                            src={product.image}
-                            alt={product.name}
+                            src={images[photoIndex] || product.image}
+                            alt={`${product.name}, foto ${photoIndex + 1} de ${images.length}`}
                             style={{
                                 width: '100%',
-                                height: '100%',
+                                height: images.length > 1 ? '300px' : '100%',
                                 objectFit: 'cover',
                                 display: 'block'
                             }}
                         />
+                        {images.length > 1 && (
+                            <div aria-label="Fotos del producto" style={{ display: 'flex', gap: '8px', padding: '10px', overflowX: 'auto' }}>
+                                {images.map((image, index) => (
+                                    <button key={index} type="button" aria-label={`Ver foto ${index + 1}`} aria-pressed={photoIndex === index} onClick={() => setPhotoIndex(index)} style={{ padding: 0, flexShrink: 0, border: photoIndex === index ? '3px solid #53a69c' : '3px solid transparent', borderRadius: '6px', background: 'white', cursor: 'pointer' }}>
+                                        <img src={image} alt="" loading="lazy" style={{ width: '55px', height: '55px', objectFit: 'cover', display: 'block' }} />
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                         {isOutOfStock && (
                             <div style={{
                                 position: 'absolute',

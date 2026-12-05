@@ -254,6 +254,7 @@ const Home = () => {
             </section>
 
             <ProductDetailModal
+                key={selectedProduct?.id || 'closed'}
                 product={selectedProduct}
                 onClose={() => setSelectedProduct(null)}
             />
