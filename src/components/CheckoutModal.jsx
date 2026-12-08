@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, MessageCircle, Copy, Check } from 'lucide-react';
 import { useCart } from '../context/CartContextCore';
 import { useProducts } from '../context/ProductContextCore';
 import { useSettings } from '../context/SettingsContextCore';
-import { saveOrderFirebase } from '../services/firebaseService';
+import { createOrderId, saveOrderFirebase } from '../services/firebaseService';
 
 const CheckoutModal = () => {
     const { cart, cartTotal, isCheckoutOpen, closeCheckout, clearCart } = useCart();
     const { discountStock } = useProducts();
-    const { whatsappNumber, bankDetails } = useSettings();
+    const { whatsappNumber, bankDetails, loading: settingsLoading, settingsAvailable } = useSettings();
+    const [submitting, setSubmitting] = useState(false);
+    const submissionInProgress = useRef(false);
     const [formData, setFormData] = useState({
         name: '',
         phone: '',
@@ -60,27 +62,28 @@ const CheckoutModal = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+        if (submissionInProgress.current || settingsLoading || !settingsAvailable) return;
+        submissionInProgress.current = true;
+        setSubmitting(true);
+
         try {
             // Format WhatsApp Message safely
             const productsList = (Array.isArray(cart) ? cart : [])
                 .filter(item => item && item.name)
                 .map(item => `- ${item.name} x${item.quantity || 1} (${((Number(item.price) || 0) * (item.quantity || 1)).toLocaleString('es-CL')})`)
-                .join('%0A');
+                .join('\n');
 
             const totalStr = (Number(cartTotal) || 0).toLocaleString('es-CL');
             const cleanClientPhone = (formData.phone || '').toString().replace(/[^\d]/g, '');
             const fullPhoneForm = cleanClientPhone ? `+56${cleanClientPhone}` : `+56 ${formData.phone}`;
-            // Utilizar %2B en lugar del signo +, porque el signo + en las URL significa "espacio"
-            const urlPhone = cleanClientPhone ? `%2B56${cleanClientPhone}` : `%2B56 ${formData.phone}`;
-
-            const message = `*Hola Tu Punto Dulce, quiero hacer el siguiente pedido:*%0A%0A` +
-                `*Cliente:* ${formData.name || 'N/A'}%0A` +
-                `*Teléfono:* ${urlPhone}%0A` +
-                `*Fecha Entrega:* ${formData.date || 'N/A'}%0A` +
-                `*Hora:* ${formData.time || 'N/A'}%0A` +
-                (formData.comments ? `*Comentarios:* ${formData.comments}%0A` : '') +
-                `%0A*Pedido:*%0A${productsList}%0A%0A` +
-                `*TOTAL:* $${totalStr}`;
+            const message = encodeURIComponent(`*Hola Tu Punto Dulce, quiero hacer el siguiente pedido:*\n\n` +
+                `*Cliente:* ${formData.name || 'N/A'}\n` +
+                `*Teléfono:* ${fullPhoneForm}\n` +
+                `*Fecha Entrega:* ${formData.date || 'N/A'}\n` +
+                `*Hora:* ${formData.time || 'N/A'}\n` +
+                (formData.comments ? `*Comentarios:* ${formData.comments}\n` : '') +
+                `\n*Pedido:*\n${productsList}\n\n` +
+                `*TOTAL:* $${totalStr}`);
 
             // Clean WhatsApp number to only contain digits
             const cleanPhone = (whatsappNumber || '').toString().replace(/[^\d]/g, '');
@@ -104,13 +107,14 @@ const CheckoutModal = () => {
                 total: cartTotal
             };
             try {
-                await withRetry(() => saveOrderFirebase(orderData));
+                const orderId = createOrderId();
+                await withRetry(() => saveOrderFirebase(orderData, orderId));
             } catch (firebaseErr) {
                 console.error("Error al guardar el pedido en Firebase (tras reintentos):", firebaseErr);
                 // Si falla Firebase (incluso tras los reintentos), anteponemos una alerta
                 // bien visible al INICIO del mensaje (no al final) para que se vea en la
                 // vista previa/notificación de WhatsApp y no pase desapercibida.
-                const warningMsg = "🚨🚨🚨 *PEDIDO NO GUARDADO EN EL PANEL — REGISTRAR MANUAL* 🚨🚨🚨%0A%0A";
+                const warningMsg = encodeURIComponent('🚨 *VERIFICAR PEDIDO EN EL PANEL — REGISTRAR MANUALMENTE SI NO APARECE* 🚨\n\n');
                 finalUrl = `https://wa.me/${cleanPhone}?text=${warningMsg}${message}`;
             }
 
@@ -123,9 +127,10 @@ const CheckoutModal = () => {
 
             // AWAIT the network request so the browser doesn't kill it when we navigate away
             try {
-                await withRetry(() => discountStock(itemsToDiscount), 2);
+                await discountStock(itemsToDiscount);
             } catch (stockErr) {
-                console.error("Non-critical error: could not discount stock", stockErr);
+                console.error("No se pudo confirmar el descuento de stock:", stockErr);
+                finalUrl += encodeURIComponent('\n\n⚠️ *REVISAR STOCK MANUALMENTE: NO SE PUDO CONFIRMAR EL DESCUENTO.*');
             }
 
             // 2. Clear cart and close modal BEFORE navigating away!
@@ -139,6 +144,9 @@ const CheckoutModal = () => {
         } catch (err) {
             console.error("Critical error in checkout:", err);
             alert("Hubo un error al procesar el pedido. Por favor intenta de nuevo.");
+        } finally {
+            submissionInProgress.current = false;
+            setSubmitting(false);
         }
     };
 
@@ -334,8 +342,12 @@ const CheckoutModal = () => {
                         </p>
                     </div>
 
+                    {!settingsAvailable && <p role="alert" style={{ color: '#a13c2b', marginBottom: '12px' }}>
+                        {settingsLoading ? 'Estamos cargando los datos de contacto...' : 'No pudimos cargar los datos de contacto. Revisa tu conexión y vuelve a intentarlo.'}
+                    </p>}
                     <button
                         type="submit"
+                        disabled={submitting || settingsLoading || !settingsAvailable}
                         className="btn btn-primary"
                         style={{
                             width: '100%',
@@ -345,7 +357,7 @@ const CheckoutModal = () => {
                         }}
                     >
                         <MessageCircle size={20} />
-                        Enviar Pedido por WhatsApp
+                        {submitting ? 'Preparando pedido...' : 'Enviar Pedido por WhatsApp'}
                     </button>
                 </form>
             </div>

@@ -1,7 +1,6 @@
 import React from 'react';
 import { useCart } from '../context/CartContextCore';
 import { Plus } from 'lucide-react';
-import { motion } from 'framer-motion'; // eslint-disable-line no-unused-vars
 
 const ProductCard = ({ product, onSelect }) => {
     const { addToCart } = useCart();
@@ -21,15 +20,10 @@ const ProductCard = ({ product, onSelect }) => {
     const productId = String(product?.id || 'unknown');
 
     return (
-        <motion.div
+        <div
             key={`card-${productId}`}
             className="product-card"
             onClick={onSelect}
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-50px" }}
-            whileHover={{ y: -5, boxShadow: 'var(--shadow-md)' }}
-            transition={{ duration: 0.4, ease: "easeOut" }}
             style={{
                 backgroundColor: 'rgba(255, 255, 255, 0.85)',
                 backdropFilter: 'blur(10px)',
@@ -48,15 +42,13 @@ const ProductCard = ({ product, onSelect }) => {
                 paddingTop: '100%',
                 overflow: 'hidden'
             }}>
-                {product.imageLoading ? <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#f4eee7', color: '#766b63', fontSize: '0.85rem' }}>Cargando foto...</div> : <motion.img
+                {product.imageLoading ? <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#f4eee7', color: '#766b63', fontSize: '0.85rem' }}>Cargando foto...</div> : <img
                     key={`img-${productId}`}
                     src={product.image}
                     loading="lazy"
                     decoding="async"
                     alt={product.name}
                     className="product-image"
-                    whileHover={{ scale: 1.05 }}
-                    transition={{ duration: 0.4 }}
                     style={{
                         position: 'absolute',
                         top: 0,
@@ -173,7 +165,7 @@ const ProductCard = ({ product, onSelect }) => {
                         )}
                     </div>
 
-                    <motion.button
+                    <button
                         key={`btn-${productId}`}
                         onClick={(e) => {
                             e.stopPropagation();
@@ -185,8 +177,6 @@ const ProductCard = ({ product, onSelect }) => {
                         }}
                         className="btn btn-primary"
                         disabled={isOutOfStock}
-                        whileTap={{ scale: 0.95 }}
-                        whileHover={!isOutOfStock ? { scale: 1.02 } : {}}
                         style={{
                             padding: '10px 16px',
                             fontSize: '0.9rem',
@@ -207,22 +197,20 @@ const ProductCard = ({ product, onSelect }) => {
                             <span key={`label-opt-${productId}`}>Ver Packs</span>
                         ) : (
                             <>
-                                <motion.div
-                                    whileHover={{ rotate: 90 }}
-                                    transition={{ type: "spring", stiffness: 200, damping: 10 }}
+                                <div
                                     style={{ display: 'flex' }}
                                 >
                                     <Plus size={16} />
-                                </motion.div>
+                                </div>
                                 <span key={`label-add-${productId}`}>
                                     Agregar
                                 </span>
                             </>
                         )}
-                    </motion.button>
+                    </button>
                 </div>
             </div>
-        </motion.div>
+        </div>
     );
 };
 
