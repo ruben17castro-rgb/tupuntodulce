@@ -48,7 +48,7 @@ const ProductCard = ({ product, onSelect }) => {
                 paddingTop: '100%',
                 overflow: 'hidden'
             }}>
-                <motion.img
+                {product.imageLoading ? <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#f4eee7', color: '#766b63', fontSize: '0.85rem' }}>Cargando foto...</div> : <motion.img
                     key={`img-${productId}`}
                     src={product.image}
                     loading="lazy"
@@ -65,7 +65,7 @@ const ProductCard = ({ product, onSelect }) => {
                         height: '100%',
                         objectFit: 'cover'
                     }}
-                />
+                />}
                 {isOutOfStock && (
                     <div key={`badge-container-${productId}`} style={{
                         position: 'absolute',

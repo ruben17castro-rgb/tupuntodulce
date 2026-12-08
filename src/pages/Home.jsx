@@ -13,7 +13,8 @@ import bgHero from '../assets/galletas matrimonio.webp';
 
 const Home = () => {
     const { products, loading, loadError, retryProducts } = useProducts();
-    const [selectedProduct, setSelectedProduct] = useState(null);
+    const [selectedId, setSelectedId] = useState(null);
+    const selectedProduct = products.find(product => product.id === selectedId) || null;
 
     // Track page views once per session
     useEffect(() => {
@@ -245,7 +246,7 @@ const Home = () => {
                                     <ProductCard
                                         key={String(product.id)}
                                         product={product}
-                                        onSelect={() => setSelectedProduct(product)}
+                                        onSelect={() => setSelectedId(product.id)}
                                     />
                                 ))}
                         </div>
@@ -256,7 +257,7 @@ const Home = () => {
             <ProductDetailModal
                 key={selectedProduct?.id || 'closed'}
                 product={selectedProduct}
-                onClose={() => setSelectedProduct(null)}
+                onClose={() => setSelectedId(null)}
             />
         </div>
     );
