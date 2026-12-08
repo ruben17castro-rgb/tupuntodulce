@@ -5,8 +5,9 @@ import Home from './pages/Home';
 import { ProductProvider } from './context/ProductContext';
 import { SettingsProvider } from './context/SettingsContext';
 import { CartProvider } from './context/CartContext';
-import CartDrawer from './components/CartDrawer';
-import CheckoutModal from './components/CheckoutModal';
+import { useCart } from './context/CartContextCore';
+const CartDrawer = lazy(() => import('./components/CartDrawer'));
+const CheckoutModal = lazy(() => import('./components/CheckoutModal'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const Login = lazy(() => import('./pages/Login'));
 import { AuthProvider } from './context/AuthContext';
@@ -64,6 +65,14 @@ class ErrorBoundary extends React.Component {
   }
 }
 
+function StoreOverlays() {
+  const { isCartOpen, isCheckoutOpen } = useCart();
+  return <Suspense fallback={null}>
+    {isCartOpen && <CartDrawer />}
+    {isCheckoutOpen && <CheckoutModal />}
+  </Suspense>;
+}
+
 function App() {
   return (
     <ErrorBoundary>
@@ -112,8 +121,7 @@ function App() {
                   </footer>
 
                   {/* Global components */}
-                  <CartDrawer />
-                  <CheckoutModal />
+                  <StoreOverlays />
                 </div>
               </CartProvider>
             </ProductProvider>

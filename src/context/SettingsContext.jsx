@@ -17,6 +17,7 @@ const DEFAULT_SETTINGS = {
 export const SettingsProvider = ({ children }) => {
     const [settings, setSettings] = useState(DEFAULT_SETTINGS);
     const [loading, setLoading] = useState(true);
+    const [settingsAvailable, setSettingsAvailable] = useState(false);
 
     useEffect(() => {
         const unsubscribe = subscribeToSettings((data) => {
@@ -27,9 +28,11 @@ export const SettingsProvider = ({ children }) => {
                     bankDetails: { ...DEFAULT_SETTINGS.bankDetails, ...(data.bankDetails || {}) }
                 });
             }
+            setSettingsAvailable(Boolean(data?.whatsappNumber && String(data.whatsappNumber).replace(/\D/g, '').length >= 8));
             setLoading(false);
         }, (error) => {
             console.error("No se pudo cargar la configuración de Firebase. Se usarán los valores por defecto. Error:", error.message);
+            setSettingsAvailable(false);
             setLoading(false); // Liberar estado de carga si hay error de permisos
         });
 
@@ -59,9 +62,10 @@ export const SettingsProvider = ({ children }) => {
     const contextValue = useMemo(() => ({
         ...settings,
         loading,
+        settingsAvailable,
         updateWhatsAppNumber,
         updateBankDetails
-    }), [settings, loading, updateWhatsAppNumber, updateBankDetails]);
+    }), [settings, loading, settingsAvailable, updateWhatsAppNumber, updateBankDetails]);
 
     return (
         <SettingsContext.Provider value={contextValue}>

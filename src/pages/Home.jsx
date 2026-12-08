@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useProducts } from '../context/ProductContextCore';
 import ProductCard from '../components/ProductCard';
-import ProductDetailModal from '../components/ProductDetailModal';
+const ProductDetailModal = lazy(() => import('../components/ProductDetailModal'));
 import { incrementPageViewsFirebase } from '../services/firebaseService';
 import logo from '../assets/logo.png';
 import alfajorImg from '../assets/alfajor.webp';
@@ -254,11 +254,11 @@ const Home = () => {
                 </div>
             </section>
 
-            <ProductDetailModal
+            {selectedProduct && <Suspense fallback={null}><ProductDetailModal
                 key={selectedProduct?.id || 'closed'}
                 product={selectedProduct}
                 onClose={() => setSelectedId(null)}
-            />
+            /></Suspense>}
         </div>
     );
 };

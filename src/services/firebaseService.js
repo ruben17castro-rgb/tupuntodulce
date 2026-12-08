@@ -295,7 +295,9 @@ export const subscribeToPageViews = (callback) => {
 /**
  * Guarda un nuevo pedido en Firestore
  */
-export const saveOrderFirebase = async (orderData) => {
+export const createOrderId = () => doc(collection(db, ORDERS_COLLECTION)).id;
+
+export const saveOrderFirebase = async (orderData, orderId) => {
     try {
         const docData = {
             clienteNombre: orderData.customerName || '',
@@ -308,7 +310,8 @@ export const saveOrderFirebase = async (orderData) => {
             creadoEn: serverTimestamp(),
             estado: 'pendiente'
         };
-        const docRef = await addDoc(collection(db, ORDERS_COLLECTION), docData);
+        const docRef = orderId ? doc(db, ORDERS_COLLECTION, orderId) : doc(collection(db, ORDERS_COLLECTION));
+        await setDoc(docRef, docData);
         return docRef.id;
     } catch (error) {
         console.error("Error saving order in Firebase:", error);
