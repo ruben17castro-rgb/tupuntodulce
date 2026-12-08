@@ -65,7 +65,8 @@ export const ProductProvider = ({ children }) => {
             if (receivedSummary) setSyncError(true);
             else setLoadError(true);
         }, 15000);
-        const subscribeForTest = isAdmin ? subscribeToProducts : () => () => {};\n        const unsubscribe = subscribeForTest((data) => {
+        const subscribeForTest = isAdmin ? subscribeToProducts : () => () => {};
+        const unsubscribe = subscribeForTest((data) => {
             receivedSnapshot = true;
             controller.abort();
             clearTimeout(timer);
