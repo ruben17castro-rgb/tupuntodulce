@@ -13,11 +13,46 @@ import {
     runTransaction,
     serverTimestamp
 } from "firebase/firestore";
-import { db } from "../firebase/config";
+import { db, firebaseConfig } from "../firebase/config";
 import { readProductImages, additionalProductImages } from '../utils/productImages';
 
 const PRODUCTS_COLLECTION = "productos";
 const ORDERS_COLLECTION = "pedidos";
+
+// Una primera consulta pequeña permite mostrar el catálogo antes de recibir
+// las imágenes completas en la suscripción en tiempo real.
+const decodeFirestoreValue = value => {
+    if ('stringValue' in value) return value.stringValue;
+    if ('integerValue' in value) return Number(value.integerValue);
+    if ('doubleValue' in value) return value.doubleValue;
+    if ('booleanValue' in value) return value.booleanValue;
+    if ('nullValue' in value) return null;
+    if ('arrayValue' in value) return (value.arrayValue.values || []).map(decodeFirestoreValue);
+    if ('mapValue' in value) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([key, field]) => [key, decodeFirestoreValue(field)]));
+    return undefined;
+};
+
+export const getProductSummaries = async (signal) => {
+    const fields = ['nombre', 'descripcion', 'precio', 'stock', 'activo', 'hasPacks', 'packs'];
+    const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents:runQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+        body: JSON.stringify({ structuredQuery: {
+            from: [{ collectionId: PRODUCTS_COLLECTION }],
+            select: { fields: fields.map(fieldPath => ({ fieldPath })) },
+            orderBy: [{ field: { fieldPath: 'nombre' }, direction: 'ASCENDING' }]
+        } })
+    });
+    if (!response.ok) throw new Error(`No se pudo cargar el catálogo (${response.status})`);
+    const results = await response.json();
+    return results.filter(row => row.document).map(({ document }) => {
+        const data = Object.fromEntries(Object.entries(document.fields || {}).map(([key, value]) => [key, decodeFirestoreValue(value)]));
+        const product = mapFromFirestore({ id: document.name.split('/').pop(), data: () => data });
+        return { ...product, imageLoading: true };
+    });
+};
 
 /**
  * Mapeo de campos Firestore (Español) -> App (Inglés)

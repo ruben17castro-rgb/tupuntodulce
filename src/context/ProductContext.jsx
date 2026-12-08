@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
     subscribeToProducts,
+    getProductSummaries,
     addProductFirebase,
     updateProductFirebase,
     deleteProductFirebase,
@@ -12,6 +14,8 @@ import { ProductContext } from './ProductContextCore';
  * Product Provider Component
  */
 export const ProductProvider = ({ children }) => {
+    const { pathname } = useLocation();
+    const isAdmin = pathname === '/admin' || pathname.startsWith('/admin-panel');
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
@@ -23,9 +27,24 @@ export const ProductProvider = ({ children }) => {
     }, []);
 
     useEffect(() => {
-        // Suscribirse a cambios en tiempo real desde Firebase
+        // El resumen se carga en paralelo: nunca reemplaza datos en tiempo real.
+        const controller = new AbortController();
+        let receivedSnapshot = false;
+        let mounted = true;
+        if (!isAdmin) getProductSummaries(controller.signal).then(data => {
+            if (mounted && !receivedSnapshot) {
+                console.debug('Catálogo inicial cargado; esperando fotografías.');
+                setProducts(data);
+                setLoading(false);
+                setLoadError(false);
+            }
+        }).catch(error => {
+            if (error.name !== 'AbortError') console.warn('No se pudo cargar el resumen:', error);
+        });
         const timer = setTimeout(() => setLoadError(true), 15000);
         const unsubscribe = subscribeToProducts((data) => {
+            receivedSnapshot = true;
+            controller.abort();
             clearTimeout(timer);
             setProducts(data);
             setLoadError(false);
@@ -37,10 +56,12 @@ export const ProductProvider = ({ children }) => {
         });
 
         return () => {
+            mounted = false;
+            controller.abort();
             clearTimeout(timer);
             if (unsubscribe) unsubscribe();
         };
-    }, [attempt]);
+    }, [attempt, isAdmin]);
 
     const addProduct = useCallback(async (product) => {
         try {
@@ -98,8 +119,8 @@ export const ProductProvider = ({ children }) => {
     }, []);
 
     const contextValue = useMemo(() => ({
-        products,
-        loading,
+        products: isAdmin ? products.filter(product => !product.imageLoading) : products,
+        loading: loading || (isAdmin && products.some(product => product.imageLoading)),
         loadError,
         retryProducts,
         addProduct,
@@ -107,7 +128,7 @@ export const ProductProvider = ({ children }) => {
         removeProduct,
         toggleStatus,
         discountStock
-    }), [products, loading, loadError, retryProducts, addProduct, updateProduct, removeProduct, toggleStatus, discountStock]);
+    }), [products, loading, isAdmin, loadError, retryProducts, addProduct, updateProduct, removeProduct, toggleStatus, discountStock]);
 
     return (
         <ProductContext.Provider value={contextValue}>

@@ -119,7 +119,7 @@ const ProductDetailModal = ({ product, onClose }) => {
                         backgroundColor: '#f9f9f9',
                         minHeight: '300px'
                     }}>
-                        <img
+                        {product.imageLoading ? <div role="status" style={{ minHeight: '300px', display: 'grid', placeItems: 'center', color: '#766b63' }}>Cargando fotos...</div> : <img
                             src={images[photoIndex] || product.image}
                             alt={`${product.name}, foto ${photoIndex + 1} de ${images.length}`}
                             style={{
@@ -128,7 +128,7 @@ const ProductDetailModal = ({ product, onClose }) => {
                                 objectFit: 'cover',
                                 display: 'block'
                             }}
-                        />
+                        />}
                         {images.length > 1 && (
                             <div aria-label="Fotos del producto" style={{ display: 'flex', gap: '8px', padding: '10px', overflowX: 'auto' }}>
                                 {images.map((image, index) => (

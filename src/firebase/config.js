@@ -3,7 +3,7 @@ import { getFirestore } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 
 
-const firebaseConfig = {
+export const firebaseConfig = {
     apiKey: "AIzaSyDjbIKnCVWDzjtNFFRTCpqzVIj5RuJGx_Q",
     authDomain: "tu-punto-dulce-web.firebaseapp.com",
     projectId: "tu-punto-dulce-web",
