@@ -12,7 +12,7 @@ import galletas5Img from '../assets/galletas 5.webp';
 import bgHero from '../assets/galletas matrimonio.webp';
 
 const Home = () => {
-    const { products, loading, loadError, retryProducts } = useProducts();
+    const { products, loading, loadError, syncError, retryProducts } = useProducts();
     const [selectedId, setSelectedId] = useState(null);
     const selectedProduct = products.find(product => product.id === selectedId) || null;
 
@@ -230,6 +230,11 @@ const Home = () => {
             <section id="catalog" style={{ padding: 'var(--spacing-xxl) 0' }}>
                 <div className="container">
                     <h2 className="section-title" style={{ fontFamily: 'var(--font-body)' }}>Productos Disponibles</h2>
+
+                    {syncError && !loadError && <div role="alert" style={{ textAlign: 'center', marginBottom: '20px' }}>
+                        <p>No pudimos confirmar el stock actualizado. Puedes ver el catálogo mientras reintentamos la conexión.</p>
+                        <button className="btn btn-secondary" onClick={retryProducts}>Reintentar conexión</button>
+                    </div>}
 
                     {loadError ? (
                         <div role="alert" style={{ textAlign: 'center' }}>
