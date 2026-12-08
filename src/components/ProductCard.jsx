@@ -1,9 +1,11 @@
 import React from 'react';
 import { useCart } from '../context/CartContextCore';
+import { useProducts } from '../context/ProductContextCore';
 import { Plus } from 'lucide-react';
 
 const ProductCard = ({ product, onSelect }) => {
     const { addToCart } = useCart();
+    const { syncError } = useProducts();
 
     const formatPrice = (price) => {
         const val = Number(price) || 0;
@@ -42,7 +44,7 @@ const ProductCard = ({ product, onSelect }) => {
                 paddingTop: '100%',
                 overflow: 'hidden'
             }}>
-                {product.imageLoading ? <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#f4eee7', color: '#766b63', fontSize: '0.85rem' }}>Cargando foto...</div> : <img
+                {product.imageLoading || product.imageError ? <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: '#f4eee7', color: '#766b63', fontSize: '0.85rem' }}>{product.imageError ? 'Foto no disponible' : 'Cargando foto...'}</div> : <img
                     key={`img-${productId}`}
                     src={product.image}
                     loading="lazy"
@@ -176,7 +178,7 @@ const ProductCard = ({ product, onSelect }) => {
                             }
                         }}
                         className="btn btn-primary"
-                        disabled={isOutOfStock}
+                        disabled={isOutOfStock || syncError}
                         style={{
                             padding: '10px 16px',
                             fontSize: '0.9rem',
@@ -191,7 +193,7 @@ const ProductCard = ({ product, onSelect }) => {
                             boxShadow: isOutOfStock ? 'none' : '0 4px 6px rgba(212, 163, 115, 0.3)'
                         }}
                     >
-                        {isOutOfStock ? (
+                        {syncError ? 'Sin conexión' : isOutOfStock ? (
                             <span key={`label-out-${productId}`}>Agotado</span>
                         ) : (product.hasPacks && Array.isArray(product.packs) && product.packs.length > 0) ? (
                             <span key={`label-opt-${productId}`}>Ver Packs</span>

@@ -7,7 +7,7 @@ import { createOrderId, saveOrderFirebase } from '../services/firebaseService';
 
 const CheckoutModal = () => {
     const { cart, cartTotal, isCheckoutOpen, closeCheckout, clearCart } = useCart();
-    const { discountStock } = useProducts();
+    const { discountStock, syncError } = useProducts();
     const { whatsappNumber, bankDetails, loading: settingsLoading, settingsAvailable } = useSettings();
     const [submitting, setSubmitting] = useState(false);
     const submissionInProgress = useRef(false);
@@ -62,7 +62,7 @@ const CheckoutModal = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (submissionInProgress.current || settingsLoading || !settingsAvailable) return;
+        if (submissionInProgress.current || settingsLoading || !settingsAvailable || syncError) return;
         submissionInProgress.current = true;
         setSubmitting(true);
 
@@ -342,12 +342,13 @@ const CheckoutModal = () => {
                         </p>
                     </div>
 
+                    {syncError && <p role="alert" style={{ color: '#a13c2b', marginBottom: '12px' }}>No pudimos confirmar el stock. Vuelve al catálogo y reintenta la conexión.</p>}
                     {!settingsAvailable && <p role="alert" style={{ color: '#a13c2b', marginBottom: '12px' }}>
                         {settingsLoading ? 'Estamos cargando los datos de contacto...' : 'No pudimos cargar los datos de contacto. Revisa tu conexión y vuelve a intentarlo.'}
                     </p>}
                     <button
                         type="submit"
-                        disabled={submitting || settingsLoading || !settingsAvailable}
+                        disabled={submitting || settingsLoading || !settingsAvailable || syncError}
                         className="btn btn-primary"
                         style={{
                             width: '100%',

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { X, Plus, Minus, ShoppingCart, Check } from 'lucide-react';
 import { useCart } from '../context/CartContextCore';
+import { useProducts } from '../context/ProductContextCore';
 
 const ProductDetailModal = ({ product, onClose }) => {
     const { addToCart } = useCart();
+    const { syncError } = useProducts();
 
     const hasPacks = Boolean(product?.hasPacks) && Array.isArray(product?.packs) && product.packs.length > 0;
     const [selectedPack, setSelectedPack] = useState(() => (hasPacks
@@ -119,7 +121,7 @@ const ProductDetailModal = ({ product, onClose }) => {
                         backgroundColor: '#f9f9f9',
                         minHeight: '300px'
                     }}>
-                        {product.imageLoading ? <div role="status" style={{ minHeight: '300px', display: 'grid', placeItems: 'center', color: '#766b63' }}>Cargando fotos...</div> : <img
+                        {product.imageLoading || product.imageError ? <div role="status" style={{ minHeight: '300px', display: 'grid', placeItems: 'center', color: '#766b63' }}>{product.imageError ? 'Foto no disponible' : 'Cargando fotos...'}</div> : <img
                             src={images[photoIndex] || product.image}
                             alt={`${product.name}, foto ${photoIndex + 1} de ${images.length}`}
                             style={{
@@ -342,7 +344,7 @@ const ProductDetailModal = ({ product, onClose }) => {
                         <button
                             onClick={handleAddToCart}
                             className="btn btn-primary"
-                            disabled={isOutOfStock}
+                            disabled={isOutOfStock || syncError}
                             style={{
                                 width: '100%',
                                 padding: '15px',
@@ -357,7 +359,7 @@ const ProductDetailModal = ({ product, onClose }) => {
                             }}
                         >
                             <ShoppingCart size={20} />
-                            {isOutOfStock ? 'Producto Agotado' : `Agregar al Carrito — ${formatPrice(totalPriceCalculated)}`}
+                            {syncError ? 'Stock sin confirmar' : isOutOfStock ? 'Producto Agotado' : `Agregar al Carrito — ${formatPrice(totalPriceCalculated)}`}
                         </button>
                     </div>
                 </div>

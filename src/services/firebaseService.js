@@ -50,8 +50,24 @@ export const getProductSummaries = async (signal) => {
     return results.filter(row => row.document).map(({ document }) => {
         const data = Object.fromEntries(Object.entries(document.fields || {}).map(([key, value]) => [key, decodeFirestoreValue(value)]));
         const product = mapFromFirestore({ id: document.name.split('/').pop(), data: () => data });
-        return { ...product, imageLoading: true };
+        return { ...product, imageLoading: true, partialData: true };
     });
+};
+
+// Respaldo para obtener solo las fotos de un producto visible si la conexión
+// en tiempo real tarda demasiado. No actualiza precios ni stock.
+export const getProductPhotos = async (id, signal) => {
+    const base = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/${PRODUCTS_COLLECTION}/${encodeURIComponent(id)}`;
+    const params = new URLSearchParams({ key: firebaseConfig.apiKey });
+    params.append('mask.fieldPaths', 'imagen');
+    params.append('mask.fieldPaths', 'imagenesAdicionales');
+    const response = await fetch(`${base}?${params}`, { signal });
+    if (!response.ok) throw new Error(`No se pudieron cargar las fotos (${response.status})`);
+    const document = await response.json();
+    const fields = document.fields || {};
+    const primary = fields.imagen ? decodeFirestoreValue(fields.imagen) : '';
+    const additional = fields.imagenesAdicionales ? decodeFirestoreValue(fields.imagenesAdicionales) : [];
+    return { image: primary || '', images: readProductImages(primary, additional) };
 };
 
 /**

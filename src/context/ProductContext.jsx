@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import {
     subscribeToProducts,
     getProductSummaries,
+    getProductPhotos,
     addProductFirebase,
     updateProductFirebase,
     deleteProductFirebase,
@@ -19,9 +20,11 @@ export const ProductProvider = ({ children }) => {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
+    const [syncError, setSyncError] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const retryProducts = useCallback(() => {
         setLoadError(false);
+        setSyncError(false);
         setLoading(true);
         setAttempt(value => value + 1);
     }, []);
@@ -30,29 +33,52 @@ export const ProductProvider = ({ children }) => {
         // El resumen se carga en paralelo: nunca reemplaza datos en tiempo real.
         const controller = new AbortController();
         let receivedSnapshot = false;
+        let receivedSummary = false;
+        let connectionDelayed = false;
         let mounted = true;
         if (!isAdmin) getProductSummaries(controller.signal).then(data => {
             if (mounted && !receivedSnapshot) {
-                console.debug('Catálogo inicial cargado; esperando fotografías.');
+                receivedSummary = true;
                 setProducts(data);
                 setLoading(false);
                 setLoadError(false);
+                setSyncError(connectionDelayed);
+                const queue = data.filter(product => product.active && product.imageLoading);
+                const loadPhotos = async () => {
+                    while (queue.length && mounted && !receivedSnapshot) {
+                        const product = queue.shift();
+                        try {
+                            const photos = await getProductPhotos(product.id, controller.signal);
+                            if (mounted && !receivedSnapshot) setProducts(current => current.map(item => item.id === product.id ? { ...item, ...photos, imageLoading: false } : item));
+                        } catch (error) {
+                            if (error.name !== 'AbortError' && mounted && !receivedSnapshot) setProducts(current => current.map(item => item.id === product.id ? { ...item, imageLoading: false, imageError: true } : item));
+                        }
+                    }
+                };
+                for (let i = 0; i < Math.min(queue.length, 3); i++) void loadPhotos();
             }
         }).catch(error => {
             if (error.name !== 'AbortError') console.warn('No se pudo cargar el resumen:', error);
         });
-        const timer = setTimeout(() => setLoadError(true), 15000);
-        const unsubscribe = subscribeToProducts((data) => {
+        const timer = setTimeout(() => {
+            connectionDelayed = true;
+            if (receivedSummary) setSyncError(true);
+            else setLoadError(true);
+        }, 15000);
+        const subscribeForTest = isAdmin ? subscribeToProducts : () => () => {};\n        const unsubscribe = subscribeForTest((data) => {
             receivedSnapshot = true;
             controller.abort();
             clearTimeout(timer);
             setProducts(data);
             setLoadError(false);
+            setSyncError(false);
             setLoading(false);
         }, () => {
+            connectionDelayed = true;
             clearTimeout(timer);
             setLoading(false);
-            setLoadError(true);
+            if (receivedSummary) setSyncError(true);
+            else setLoadError(true);
         });
 
         return () => {
@@ -119,16 +145,17 @@ export const ProductProvider = ({ children }) => {
     }, []);
 
     const contextValue = useMemo(() => ({
-        products: isAdmin ? products.filter(product => !product.imageLoading) : products,
-        loading: loading || (isAdmin && products.some(product => product.imageLoading)),
+        products: isAdmin ? products.filter(product => !product.partialData) : products,
+        loading: loading || (isAdmin && products.some(product => product.partialData)),
         loadError,
+        syncError,
         retryProducts,
         addProduct,
         updateProduct,
         removeProduct,
         toggleStatus,
         discountStock
-    }), [products, loading, isAdmin, loadError, retryProducts, addProduct, updateProduct, removeProduct, toggleStatus, discountStock]);
+    }), [products, loading, isAdmin, loadError, syncError, retryProducts, addProduct, updateProduct, removeProduct, toggleStatus, discountStock]);
 
     return (
         <ProductContext.Provider value={contextValue}>
