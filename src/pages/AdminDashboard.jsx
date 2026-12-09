@@ -1,8 +1,12 @@
+Warning: truncated output (original token count: 22339)
+Total output lines: 1634
+
 import React, { useState, useEffect } from 'react';
 import { useProducts } from '../context/ProductContextCore';
 import { useSettings } from '../context/SettingsContextCore';
 import { Plus, Edit2, Trash2, Eye, EyeOff, Lock, MessageCircle, Save, X as XIcon, LogOut, BarChart2, Download } from 'lucide-react';
 import ProductForm from '../components/ProductForm';
+import PhotoMigration from '../components/PhotoMigration';
 import OrderForm from '../components/OrderForm';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -584,6 +588,8 @@ const AdminDashboard = () => {
 
             </div>
 
+            <PhotoMigration />
+
             {/* Tabs Navigation */}
             <div className="no-print" style={{
                 display: 'flex',
@@ -835,129 +841,7 @@ const AdminDashboard = () => {
                                             <Save size={20} />
                                         </button>
                                         <button onClick={() => setIsWspEditing(false)} style={{ background: 'none', color: '#666', cursor: 'pointer' }} title="Cancelar">
-                                            <XIcon size={20} />
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', justifyContent: 'space-between' }}>
-                                        <span style={{ fontSize: '0.95rem', color: '#166534', fontWeight: '500' }}>
-                                            {localWsp}
-                                        </span>
-                                        <button onClick={() => setIsWspEditing(true)} style={{ background: 'none', color: '#166534', cursor: 'pointer', opacity: 0.7 }} title="Editar Número">
-                                            <Edit2 size={16} />
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Bank Config */}
-                        <div>
-                            <h3 style={{ fontSize: '1.1rem', marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'var(--font-body)' }}>
-                                <Lock size={18} color="var(--color-secondary)" />
-                                Datos de Transferencia
-                            </h3>
-
-                            {isBankEditing ? (
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-                                    <input name="bank" value={localBank.bank} onChange={handleBankChange} placeholder="Banco" style={{ padding: '8px', fontSize: '0.9rem' }} />
-                                    <input name="type" value={localBank.type} onChange={handleBankChange} placeholder="Tipo de Cuenta" style={{ padding: '8px', fontSize: '0.9rem' }} />
-                                    <input name="number" value={localBank.number} onChange={handleBankChange} placeholder="Número de Cuenta" style={{ padding: '8px', fontSize: '0.9rem' }} />
-                                    <input name="rut" value={localBank.rut} onChange={handleBankChange} placeholder="RUT" style={{ padding: '8px', fontSize: '0.9rem' }} />
-                                    <input name="name" value={localBank.name} onChange={handleBankChange} placeholder="Nombre Titular" style={{ padding: '8px', fontSize: '0.9rem' }} />
-                                    <input name="email" value={localBank.email} onChange={handleBankChange} placeholder="Correo" style={{ padding: '8px', fontSize: '0.9rem' }} />
-                                    <div style={{ gridColumn: 'span 2', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                                        <button onClick={() => setIsBankEditing(false)} className="btn btn-secondary" style={{ padding: '6px 15px' }}>Cancelar</button>
-                                        <button onClick={handleSaveBank} className="btn btn-primary" style={{ padding: '6px 15px', display: 'flex', gap: '5px' }}><Save size={16} /> Guardar</button>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div style={{
-                                    backgroundColor: '#f8fafc',
-                                    padding: '15px',
-                                    borderRadius: 'var(--radius-sm)',
-                                    border: '1px solid #e2e8f0',
-                                    position: 'relative'
-                                }}>
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '0.85rem' }}>
-                                        <div><strong>Banco:</strong> {localBank.bank}</div>
-                                        <div><strong>Tipo:</strong> {localBank.type}</div>
-                                        <div><strong>Número:</strong> {localBank.number || 'No asignado'}</div>
-                                        <div><strong>RUT:</strong> {localBank.rut || 'No asignado'}</div>
-                                        <div><strong>Nombre:</strong> {localBank.name}</div>
-                                        <div><strong>Email:</strong> {localBank.email || 'No asignado'}</div>
-                                    </div>
-                                    <button
-                                        onClick={() => setIsBankEditing(true)}
-                                        style={{ position: 'absolute', top: '10px', right: '10px', background: 'none', color: '#64748b', cursor: 'pointer' }}
-                                        title="Editar Datos Bancarios"
-                                    >
-                                        <Edit2 size={16} />
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <div style={{
-                        backgroundColor: 'white',
-                        borderRadius: 'var(--radius-md)',
-                        boxShadow: 'var(--shadow-sm)',
-                        overflow: 'hidden'
-                    }}>
-                        <table className="tabla-productos" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                            <thead style={{ backgroundColor: '#f9f9f9', borderBottom: '1px solid #eee' }}>
-                                <tr>
-                                    <th style={{ padding: '15px', textAlign: 'left' }}>Producto</th>
-                                    <th style={{ padding: '15px', textAlign: 'left' }}>Precio</th>
-                                    <th style={{ padding: '15px', textAlign: 'center' }}>Stock</th>
-                                    <th style={{ padding: '15px', textAlign: 'center' }}>Estado</th>
-                                    <th style={{ padding: '15px', textAlign: 'right' }}>Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {products.map(product => (
-                                    <tr key={product.id} style={{ borderBottom: '1px solid #eee' }}>
-                                        <td style={{ padding: '15px', display: 'flex', alignItems: 'center', gap: '15px' }}>
-                                            <img
-                                                src={product.image}
-                                                alt={product.name}
-                                                style={{
-                                                    width: '50px',
-                                                    height: '50px',
-                                                    objectFit: 'cover',
-                                                    borderRadius: '8px',
-                                                    opacity: product.active ? 1 : 0.5
-                                                }}
-                                            />
-                                            <div>
-                                                <div style={{ fontWeight: '600' }}>{product.name}</div>
-                                                <div style={{ fontSize: '0.85rem', color: '#888' }}>ID: {product.id}</div>
-                                            </div>
-                                        </td>
-                                        <td style={{ padding: '15px' }}>
-                                            ${product.price.toLocaleString('es-CL')}
-                                        </td>
-                                        <td style={{ padding: '15px', textAlign: 'center', fontWeight: 'bold', color: (!product.stock || product.stock > 0) ? 'inherit' : '#e74c3c' }}>
-                                            {product.stock !== undefined ? product.stock : '-'}
-                                        </td>
-                                        <td style={{ padding: '15px', textAlign: 'center' }}>
-                                            <button
-                                                onClick={() => toggleStatus(product.id)}
-                                                style={{
-                                                    background: 'none',
-                                                    color: product.active ? 'var(--color-wsp)' : '#999',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    margin: '0 auto'
-                                                }}
-                                                title={product.active ? "Desactivar" : "Activar"}
-                                            >
-                                                {product.active ? <Eye size={20} /> : <EyeOff size={20} />}
-                                            </button>
-                                        </td>
-                                        <td style={{ padding: '15px', textAlign: 'right' }}>
+    …2339 tokens truncated…tAlign: 'right' }}>
                                             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
                                                 <button
                                                     onClick={() => handleEdit(product)}
