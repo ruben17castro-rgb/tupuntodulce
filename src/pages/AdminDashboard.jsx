@@ -1598,3 +1598,37 @@ const AdminDashboard = () => {
                         align-items: center !important;
                         padding: 12px !important;
                     }
+                }
+
+                @media print {
+                    @page { margin: 1cm; size: portrait; }
+                    body { background: white !important; color: black !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    .no-print { display: none !important; }
+                    .print-only { display: block !important; }
+                    .container { padding: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; box-shadow: none !important; }
+                    
+                    /* Si estamos mostrando el reporte por producto, respetamos sus colores */
+                    .report-area h1, .report-area p, .report-area strong { color: inherit !important; }
+                    .report-area table { border: none !important; width: 100% !important; border-collapse: collapse !important; font-size: 10pt !important; }
+                    .report-area th, .report-area td { border: none !important; color: inherit !important; padding: 6px !important; text-align: left !important; }
+                    .report-area td { border-bottom: 1px solid #eee !important; }
+                    .report-area tr { page-break-inside: avoid !important; }
+                    
+                    /* Ocultar tabla de pedidos antigua al imprimir si estuviera visible */
+                    .orders-table, .orders-mobile { display: none !important; }
+
+                    /* Asegurar que las tarjetas móviles no se impriman, solo la tabla */
+                    .cards-reporte { display: none !important; }
+                    .tabla-reporte { display: table !important; }
+
+                    /* Hide interactive actions during print */
+                    .no-print, button { display: none !important; }
+                    
+                    tr { page-break-inside: avoid !important; }
+                }
+            `}</style>
+        </div>
+    );
+};
+
+export default AdminDashboard;
