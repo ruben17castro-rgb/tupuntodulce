@@ -76,7 +76,12 @@ const ProductForm = ({ product, onSave, onCancel }) => {
                     if (image.length > 110000) image = await optimizeImage(file, 750, 0.5);
                     if (image.length > 110000) image = await optimizeImage(file, 600, 0.4);
                     if (image.length > 150000) throw new Error('No se pudo reducir una de las fotos. Prueba con otra imagen.');
-                    images.push(await uploadProductPhoto(image));
+                    try {
+                        images.push(await uploadProductPhoto(image));
+                    } catch (error) {
+                        console.warn('Almacenamiento temporalmente no disponible; se conserva la imagen en Firebase.', error);
+                        images.push(image);
+                    }
                 }
                 const nextImages = [...formData.images, ...images];
                 if (nextImages.reduce((sum, image) => sum + image.length, 0) > 850000) {
