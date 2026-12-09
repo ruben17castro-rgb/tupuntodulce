@@ -3,6 +3,7 @@ import { useProducts } from '../context/ProductContextCore';
 import { useSettings } from '../context/SettingsContextCore';
 import { Plus, Edit2, Trash2, Eye, EyeOff, Lock, MessageCircle, Save, X as XIcon, LogOut, BarChart2, Download } from 'lucide-react';
 import ProductForm from '../components/ProductForm';
+import PhotoMigration from '../components/PhotoMigration';
 import OrderForm from '../components/OrderForm';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -583,6 +584,8 @@ const AdminDashboard = () => {
                 </div>
 
             </div>
+
+            <PhotoMigration />
 
             {/* Tabs Navigation */}
             <div className="no-print" style={{

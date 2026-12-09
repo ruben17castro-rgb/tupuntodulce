@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../cloudflare/images-worker.mjs';
+import {webcrypto} from 'node:crypto';
+if (!globalThis.crypto) globalThis.crypto=webcrypto;
+const origin='https://tupuntodulce.netlify.app';
+function bucket(){const map=new Map();return {map,async put(k,v,o){map.set(k,{data:v.slice(0),metadata:o.httpMetadata});},async get(k){const x=map.get(k);if(!x)return null;return {body:x.data.slice(0),arrayBuffer:async()=>x.data.slice(0),httpEtag:'"test"',writeHttpMetadata(h){h.set('content-type',x.metadata.contentType);}}}}}
+const post=(path,body,token='good',type='image/jpeg',host=origin)=>new Request('https://worker.example'+path,{method:'POST',headers:{Origin:host,Authorization:`Bearer ${token}`,'Content-Type':type},body});
+test('rejects unauthenticated and untrusted origins',async()=>{let env={PHOTOS:bucket()};assert.equal((await worker.fetch(post('/upload','abc','x','image/jpeg','https://evil.example'),env)).status,401);assert.equal(env.PHOTOS.map.size,0)});
+test('uploads and verifies image, serves image and keeps backup private',async()=>{const old=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({users:[{localId:'admin'}]}));try{const env={PHOTOS:bucket()};let r=await worker.fetch(post('/upload','foto'),env);assert.equal(r.status,200);let d=await r.json();let get=await worker.fetch(new Request(d.url),env);assert.equal(await get.text(),'foto');assert.equal(get.headers.get('content-type'),'image/jpeg');r=await worker.fetch(post('/backup','{"photo":"base64"}','good','application/json'),env);assert.equal(r.status,200);const b=await r.json();assert.equal((await worker.fetch(new Request(`https://worker.example/backups/${b.id}.json`),env)).status,404)}finally{globalThis.fetch=old}});
+test('rejects unsupported format and oversized images',async()=>{const old=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({users:[{localId:'admin'}]}));try{const env={PHOTOS:bucket()};assert.equal((await worker.fetch(post('/upload','abc','good','text/html'),env)).status,415);assert.equal((await worker.fetch(post('/upload','a'.repeat(2*1024*1024+1)),env)).status,413);assert.equal(env.PHOTOS.map.size,0)}finally{globalThis.fetch=old}});
