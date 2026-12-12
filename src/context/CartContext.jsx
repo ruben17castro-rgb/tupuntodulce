@@ -62,7 +62,9 @@ export const CartProvider = ({ children }) => {
             if (!cartItem?.id) return null;
             const targetProductId = cartItem.productId || cartItem.id;
             const productInfo = safeProducts.find(p => p && String(p.id) === String(targetProductId));
-            if (!productInfo && !cartItem.customName) return null;
+            const livePack = cartItem.selectedPack && Array.isArray(productInfo?.packs)
+                ? productInfo.packs.find(pack => String(pack.id) === String(cartItem.selectedPack.id))
+                : null;
 
             const baseName = productInfo?.name || 'Producto';
             const displayName = cartItem.customName || (cartItem.selectedPack?.name
@@ -73,9 +75,9 @@ export const CartProvider = ({ children }) => {
                 ? Number(cartItem.packPrice)
                 : Number(productInfo?.price || 0);
 
-            const effectiveStock = cartItem.selectedPack
-                ? Number(cartItem.selectedPack.stock) || 0
-                : (productInfo?.stock !== undefined ? Number(productInfo.stock) : Infinity);
+            const effectiveStock = productInfo?.active !== false && productInfo
+                ? (cartItem.selectedPack ? Number(livePack?.stock) || 0 : Number(productInfo.stock) || 0)
+                : 0;
 
             return {
                 ...productInfo,
@@ -83,6 +85,7 @@ export const CartProvider = ({ children }) => {
                 name: displayName,
                 price: finalPrice,
                 stock: effectiveStock,
+                selectedPack: cartItem.selectedPack ? (livePack || cartItem.selectedPack) : null,
                 quantity: Number(cartItem.quantity) || 1
             };
         }).filter(item => item !== null);
@@ -154,6 +157,7 @@ export const CartProvider = ({ children }) => {
         const productInfo = resolvedCart.find(p => String(p.id) === String(id));
         const stock = productInfo?.stock !== undefined ? Number(productInfo.stock) : Infinity;
 
+        if (!Number.isFinite(stock) || stock <= 0) return;
         const newQty = Math.min(Math.max(1, Number(quantity) || 1), stock);
 
         setCart(prev => (Array.isArray(prev) ? prev : []).map(item =>

@@ -3,14 +3,15 @@ import { X, MessageCircle, Copy, Check } from 'lucide-react';
 import { useCart } from '../context/CartContextCore';
 import { useProducts } from '../context/ProductContextCore';
 import { useSettings } from '../context/SettingsContextCore';
-import { createOrderId, saveOrderFirebase } from '../services/firebaseService';
+import { createOrderId, submitOrderWithStockFirebase } from '../services/firebaseService';
 
 const CheckoutModal = () => {
     const { cart, cartTotal, isCheckoutOpen, closeCheckout, clearCart } = useCart();
-    const { discountStock, syncError } = useProducts();
+    const { syncError } = useProducts();
     const { whatsappNumber, bankDetails, loading: settingsLoading, settingsAvailable } = useSettings();
     const [submitting, setSubmitting] = useState(false);
     const submissionInProgress = useRef(false);
+    const pendingOrder = useRef(null);
     const [formData, setFormData] = useState({
         name: '',
         phone: '',
@@ -29,23 +30,6 @@ const CheckoutModal = () => {
         } catch (err) {
             console.error('Failed to copy text: ', err);
         }
-    };
-
-    // Reintenta una operación de red antes de darla por fallida (cortes de
-    // conexión breves no deberían perder el pedido).
-    const withRetry = async (fn, attempts = 3, delayMs = 700) => {
-        let lastErr;
-        for (let i = 0; i < attempts; i++) {
-            try {
-                return await fn();
-            } catch (err) {
-                lastErr = err;
-                if (i < attempts - 1) {
-                    await new Promise(resolve => setTimeout(resolve, delayMs));
-                }
-            }
-        }
-        throw lastErr;
     };
 
     const copyAllBankDetails = () => {
@@ -87,9 +71,9 @@ const CheckoutModal = () => {
 
             // Clean WhatsApp number to only contain digits
             const cleanPhone = (whatsappNumber || '').toString().replace(/[^\d]/g, '');
-            let finalUrl = `https://wa.me/${cleanPhone}?text=${message}`;
+            const finalUrl = `https://wa.me/${cleanPhone}?text=${message}`;
 
-            // 1. Save order to Firebase
+            // La reserva de stock y el pedido se confirman en una sola transacción.
             const orderData = {
                 customerName: formData.name,
                 customerPhone: fullPhoneForm,
@@ -106,32 +90,12 @@ const CheckoutModal = () => {
                 })),
                 total: cartTotal
             };
-            try {
-                const orderId = createOrderId();
-                await withRetry(() => saveOrderFirebase(orderData, orderId));
-            } catch (firebaseErr) {
-                console.error("Error al guardar el pedido en Firebase (tras reintentos):", firebaseErr);
-                // Si falla Firebase (incluso tras los reintentos), anteponemos una alerta
-                // bien visible al INICIO del mensaje (no al final) para que se vea en la
-                // vista previa/notificación de WhatsApp y no pase desapercibida.
-                const warningMsg = encodeURIComponent('🚨 *VERIFICAR PEDIDO EN EL PANEL — REGISTRAR MANUALMENTE SI NO APARECE* 🚨\n\n');
-                finalUrl = `https://wa.me/${cleanPhone}?text=${warningMsg}${message}`;
+            const signature = JSON.stringify(orderData);
+            if (!pendingOrder.current || pendingOrder.current.signature !== signature) {
+                pendingOrder.current = { signature, id: createOrderId() };
             }
-
-            // 2. Discount stock (Sync with storage)
-            const itemsToDiscount = (Array.isArray(cart) ? cart : []).map(item => ({
-                id: item?.productId || item?.id,
-                packId: item?.selectedPack?.id || null,
-                quantity: Number(item?.quantity) || 1
-            })).filter(i => i.id);
-
-            // AWAIT the network request so the browser doesn't kill it when we navigate away
-            try {
-                await discountStock(itemsToDiscount);
-            } catch (stockErr) {
-                console.error("No se pudo confirmar el descuento de stock:", stockErr);
-                finalUrl += encodeURIComponent('\n\n⚠️ *REVISAR STOCK MANUALMENTE: NO SE PUDO CONFIRMAR EL DESCUENTO.*');
-            }
+            await submitOrderWithStockFirebase(orderData, pendingOrder.current.id);
+            pendingOrder.current = null;
 
             // 2. Clear cart and close modal BEFORE navigating away!
             clearCart();
@@ -143,7 +107,11 @@ const CheckoutModal = () => {
             }, 100);
         } catch (err) {
             console.error("Critical error in checkout:", err);
-            alert("Hubo un error al procesar el pedido. Por favor intenta de nuevo.");
+            if (err.name === 'StockError') {
+                alert(err.message);
+            } else {
+                alert('No pudimos confirmar el pedido y el stock. No se abrió WhatsApp. Revisa tu conexión y consulta a la tienda antes de volver a intentarlo.');
+            }
         } finally {
             submissionInProgress.current = false;
             setSubmitting(false);

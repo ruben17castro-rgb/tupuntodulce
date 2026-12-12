@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planStockUpdates,StockError} from '../src/services/checkoutStock.js';
+const item=(productId,quantity,packId=null)=>({productId,quantity,selectedPack:packId ? {id:packId}:null});
+const plan=(items,products)=>planStockUpdates(items,new Map(Object.entries(products)));
+test('rejects zero, insufficient, missing and inactive products',()=>{for(const product of [{stock:0},{stock:1},null,{stock:5,activo:false}])assert.throws(()=>plan([item('a',2)],{a:product}),StockError)});
+test('deducts combined quantities and rejects repeated items beyond stock',()=>{assert.equal(plan([item('a',1),item('a',2)],{a:{stock:3}}).get('a').stock,0);assert.throws(()=>plan([item('a',2),item('a',2)],{a:{stock:3}}),StockError)});
+test('validates each pack and combines requested quantities',()=>{const p={hasPacks:true,packs:[{id:'x',stock:1,name:'X',price:100},{id:'y',stock:2,name:'Y',price:200}]};const result=plan([item('a',1,'x'),item('a',2,'y')],{a:p});assert.deepEqual(result.get('a').packs.map(x=>x.stock),[0,0]);assert.equal(p.packs[0].stock,1);assert.throws(()=>plan([item('a',2,'x')],{a:p}),StockError);assert.throws(()=>plan([item('a',1,'z')],{a:p}),StockError)});
+test('one insufficient item prevents planning the entire order',()=>assert.throws(()=>plan([item('a',1),item('b',1)],{a:{stock:2},b:{stock:0}}),StockError));
+test('rejects invalid quantities and mismatched pack selection',()=>{for(const q of [0,-1,1.5,NaN])assert.throws(()=>plan([item('a',q)],{a:{stock:10}}),StockError);assert.throws(()=>plan([item('a',1,'x')],{a:{stock:10}}),StockError);assert.throws(()=>plan([item('a',1)],{a:{hasPacks:true,packs:[{id:'x',stock:10}]}}),StockError)});

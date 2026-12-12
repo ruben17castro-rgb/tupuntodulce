@@ -14,6 +14,8 @@ const CartDrawer = () => {
         openCheckout
     } = useCart();
 
+    const unavailable = cart.some(item => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > item.stock);
+
     return (
         <AnimatePresence>
             {isCartOpen && (
@@ -171,10 +173,11 @@ const CartDrawer = () => {
                                 <span key="total-label">Total:</span>
                                 <span key="total-val">${cartTotal.toLocaleString('es-CL')}</span>
                             </div>
+                            {unavailable && <p role="alert" style={{ color: '#a13c2b', marginBottom: '12px' }}>Uno o más productos no tienen stock suficiente. Ajusta las cantidades o elimínalos para continuar.</p>}
                             <button
                                 className="btn btn-primary"
                                 style={{ width: '100%' }}
-                                disabled={cart.length === 0}
+                                disabled={cart.length === 0 || unavailable}
                                 onClick={openCheckout}
                             >
                                 Confirmar Pedido
