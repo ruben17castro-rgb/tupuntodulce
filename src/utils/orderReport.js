@@ -36,3 +36,15 @@ export function buildOrderReport(orders) {
     for (const product of productsList) groups[product].sort((a, b) => `${a.deliveryDate || '9999'}T${a.deliveryTime || '99:99'}`.localeCompare(`${b.deliveryDate || '9999'}T${b.deliveryTime || '99:99'}`));
     return { groups, productsList, ordersWithoutItems, detailLines: productsList.reduce((sum, product) => sum + groups[product].length, 0) };
 }
+
+// Cada cantidad corresponde a una línea del pedido, incluso si el producto se repite.
+export function countProductUnits(items) {
+    return items.reduce((sum, item) => {
+        const quantity = Number(item?.quantity);
+        return sum + (Number.isFinite(quantity) && quantity > 0 ? quantity : 0);
+    }, 0);
+}
+
+export function countOrderedUnits(orders) {
+    return orders.reduce((sum, order) => sum + countProductUnits(Array.isArray(order.items) ? order.items : []), 0);
+}
