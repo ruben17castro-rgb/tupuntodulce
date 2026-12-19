@@ -5,7 +5,7 @@ import { Plus, Edit2, Trash2, Eye, EyeOff, Lock, MessageCircle, Save, X as XIcon
 import ProductForm from '../components/ProductForm';
 import PhotoMigration from '../components/PhotoMigration';
 import OrderForm from '../components/OrderForm';
-import { receivedDateKey, filterOrdersByReceivedDate } from '../utils/orderReport';
+import { receivedDateKey, filterOrdersByReceivedDate, countProductUnits, countOrderedUnits } from '../utils/orderReport';
 import { useAuth } from '../context/AuthContext';
 import {
     subscribeToPageViews,
@@ -101,8 +101,8 @@ const AdminDashboard = () => {
         };
     }, [filteredOrders]);
 
-    // Un pedido puede aparecer más de una vez en una sección si tiene varios ítems.
-    const countUniqueOrders = rows => new Set(rows.map(order => order.id)).size;
+    const countSectionUnits = rows => countProductUnits(rows.map(row => ({ quantity: row._reportItemQuantity })));
+    const totalUnits = React.useMemo(() => countOrderedUnits(filteredOrders), [filteredOrders]);
 
     const colorsHeader = ["#7C3AED", "#DB2777", "#D97706", "#0891B2", "#059669", "#DC2626"];
     const colorsRow = ["#F5F3FF", "#FDF2F8", "#FFFBEB", "#E0F2FE", "#D1FAE5", "#FEE2E2"];
@@ -132,9 +132,9 @@ const AdminDashboard = () => {
         return {
             totalSales,
             avgOrder,
-            count: filteredOrders.length
+            count: totalUnits
         };
-    }, [filteredOrders]);
+    }, [filteredOrders, totalUnits]);
 
     // Local state for editing (so we don't save every keystroke to Firebase)
     const [localWsp, setLocalWsp] = useState(whatsappNumber);
@@ -269,7 +269,7 @@ const AdminDashboard = () => {
         doc.setFontSize(8);
         doc.setTextColor(100);
         doc.text("PERÍODO", 20, yPos + 8);
-        doc.text("TOTAL DE PEDIDOS", 60, yPos + 8);
+        doc.text("TOTAL DE UNIDADES", 60, yPos + 8);
         doc.text("ORDENADO POR", 100, yPos + 8);
         doc.text("SECCIONES", 150, yPos + 8);
 
@@ -277,7 +277,7 @@ const AdminDashboard = () => {
         doc.setFontSize(10);
         doc.setTextColor(51); // #333
         doc.text(periodLabel, 20, yPos + 14);
-        doc.text(filteredOrders.length.toString(), 60, yPos + 14);
+        doc.text(totalUnits.toString(), 60, yPos + 14);
         doc.text("Fecha de entrega", 100, yPos + 14);
         
         const sectionsStr = reportData.productsList.length > 0 ? reportData.productsList.join(' · ') : 'Ninguna';
@@ -288,7 +288,7 @@ const AdminDashboard = () => {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
         doc.setTextColor(80);
-        doc.text("Un pedido con varios productos puede aparecer en varias secciones.", 14, yPos);
+        doc.text("El total suma las cantidades de todos los productos del período.", 14, yPos);
         yPos += 8;
 
         // Iterar sobre secciones de producto
@@ -318,8 +318,8 @@ const AdminDashboard = () => {
             doc.text(productName, 18, yPos + 7);
             
             doc.setFontSize(10);
-            const count = countUniqueOrders(productOrders);
-            const qtyText = `${count} ${count === 1 ? 'pedido' : 'pedidos'}`;
+            const count = countSectionUnits(productOrders);
+            const qtyText = `${count} ${count === 1 ? 'unidad' : 'unidades'}`;
             doc.text(qtyText, 192, yPos + 7, { align: "right" });
 
             yPos += 10;
@@ -443,7 +443,7 @@ const AdminDashboard = () => {
                 <div style="margin-bottom: 40px; page-break-inside: avoid;">
                     <div style="background-color: ${headerColorHex}; color: white; padding: 12px 15px; border-radius: 6px 6px 0 0; display: flex; justify-content: space-between; align-items: center;">
                         <h3 style="margin: 0; font-size: 16px;">${escapeHtml(productName)}</h3>
-                        <span style="font-size: 14px; font-weight: bold;">${countUniqueOrders(productOrders)} ${countUniqueOrders(productOrders) === 1 ? 'pedido' : 'pedidos'}</span>
+                        <span style="font-size: 14px; font-weight: bold;">${countSectionUnits(productOrders)} ${countSectionUnits(productOrders) === 1 ? 'unidad' : 'unidades'}</span>
                     </div>
                     <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
                         <thead>
@@ -501,8 +501,8 @@ const AdminDashboard = () => {
                             <p style="margin: 4px 0 0 0; font-weight: 600; font-size: 15px; color: #333;">${periodLabel}</p>
                         </div>
                         <div style="flex: 1 1 120px;">
-                            <p style="margin: 0; font-size: 11px; color: #666; text-transform: uppercase;">Total de pedidos</p>
-                            <p style="margin: 4px 0 0 0; font-weight: 600; font-size: 15px; color: #333;">${filteredOrders.length}</p>
+                            <p style="margin: 0; font-size: 11px; color: #666; text-transform: uppercase;">Total de unidades</p>
+                            <p style="margin: 4px 0 0 0; font-weight: 600; font-size: 15px; color: #333;">${totalUnits}</p>
                         </div>
                         <div style="flex: 1 1 200px;">
                             <p style="margin: 0; font-size: 11px; color: #666; text-transform: uppercase;">Ordenado por</p>
@@ -514,7 +514,7 @@ const AdminDashboard = () => {
                         </div>
                     </div>
                     
-                    <p>Un pedido con varios productos puede aparecer en varias secciones.</p>
+                    <p>El total suma las cantidades de todos los productos del período.</p>
                     ${htmlContent}
                     
                     ${reportData.productsList.length === 0 ? '<div style="padding: 40px; text-align: center; color: #999;">No hay pedidos en este período.</div>' : ''}
@@ -778,7 +778,7 @@ const AdminDashboard = () => {
                                 <MessageCircle size={32} color="#ef4444" />
                             </div>
                             <div style={{ minWidth: 0, flex: 1 }}>
-                                <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem', fontWeight: '500', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Pedidos {formattedPeriod}</p>
+                                <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem', fontWeight: '500', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Unidades {formattedPeriod}</p>
                                 <h2 style={{ margin: 0, fontSize: '1.75rem', color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{stats.count}</h2>
                             </div>
                         </div>
@@ -1100,8 +1100,8 @@ const AdminDashboard = () => {
                                     <p style={{ margin: '4px 0 0 0', fontWeight: '600', fontSize: '15px', color: '#333' }}>{periodLabel}</p>
                                 </div>
                                 <div style={{ flex: '1 1 120px' }}>
-                                    <p style={{ margin: 0, fontSize: '11px', color: '#666', textTransform: 'uppercase' }}>Total de pedidos</p>
-                                    <p style={{ margin: '4px 0 0 0', fontWeight: '600', fontSize: '15px', color: '#333' }}>{filteredOrders.length}</p>
+                                    <p style={{ margin: 0, fontSize: '11px', color: '#666', textTransform: 'uppercase' }}>Total de unidades</p>
+                                    <p style={{ margin: '4px 0 0 0', fontWeight: '600', fontSize: '15px', color: '#333' }}>{totalUnits}</p>
                                 </div>
                                 <div style={{ flex: '1 1 200px' }}>
                                     <p style={{ margin: 0, fontSize: '11px', color: '#666', textTransform: 'uppercase' }}>Ordenado por</p>
@@ -1115,7 +1115,7 @@ const AdminDashboard = () => {
                                 </div>
                             </div>
 
-                            <p style={{ color: '#555', fontSize: '0.9rem' }}>Un pedido con varios productos puede aparecer en varias secciones.</p>
+                            <p style={{ color: '#555', fontSize: '0.9rem' }}>El total suma las cantidades de todos los productos del período.</p>
                             {reportData.productsList.map((productName, idx) => {
                                 const headerColor = colorsHeader[idx % colorsHeader.length];
                                 const rowColor = colorsRow[idx % colorsRow.length];
@@ -1125,7 +1125,7 @@ const AdminDashboard = () => {
                                     <div key={productName} style={{ marginBottom: '40px', pageBreakInside: 'avoid' }}>
                                         <div style={{ backgroundColor: headerColor, color: 'white', padding: '12px 15px', borderRadius: '6px 6px 0 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                             <h3 style={{ margin: 0, fontSize: '16px' }}>{productName}</h3>
-                                            <span style={{ fontSize: '14px', fontWeight: 'bold' }}>{countUniqueOrders(productOrders)} {countUniqueOrders(productOrders) === 1 ? 'pedido' : 'pedidos'}</span>
+                                            <span style={{ fontSize: '14px', fontWeight: 'bold' }}>{countSectionUnits(productOrders)} {countSectionUnits(productOrders) === 1 ? 'unidad' : 'unidades'}</span>
                                         </div>
                                         <div className="tabla-wrapper">
                                             <table className="tabla-reporte" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
