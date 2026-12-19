@@ -5,6 +5,7 @@ import { Plus, Edit2, Trash2, Eye, EyeOff, Lock, MessageCircle, Save, X as XIcon
 import ProductForm from '../components/ProductForm';
 import PhotoMigration from '../components/PhotoMigration';
 import OrderForm from '../components/OrderForm';
+import { customerReportHtml } from '../utils/customerReport';
 import { receivedDateKey, filterOrdersByReceivedDate } from '../utils/orderReport';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -403,6 +404,19 @@ const AdminDashboard = () => {
     };
     
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[character]));
+
+    const printCustomerReport = () => {
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            window.alert('Permite las ventanas emergentes para imprimir el reporte.');
+            return;
+        }
+        printWindow.document.open();
+        printWindow.document.write(customerReportHtml(filteredOrders, periodLabel));
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+    };
 
     const imprimirDesdeHTML = () => {
         const printWindow = window.open('', '_blank');
@@ -1054,6 +1068,14 @@ const AdminDashboard = () => {
                         >
                             {showReport ? <EyeOff size={18} /> : <Eye size={18} />}
                             {showReport ? 'Ocultar Reporte' : 'Ver Reporte'}
+                        </button>
+                        <button
+                            onClick={printCustomerReport}
+                            className="btn btn-secondary btn-mobile-full"
+                            style={{ display: 'flex', gap: '8px', alignItems: 'center' }}
+                        >
+                            <BarChart2 size={18} />
+                            Imprimir por cliente
                         </button>
                         <button
                             onClick={handlePrintBrowser}
