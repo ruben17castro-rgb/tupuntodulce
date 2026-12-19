@@ -5,6 +5,7 @@ import { Plus, Edit2, Trash2, Eye, EyeOff, Lock, MessageCircle, Save, X as XIcon
 import ProductForm from '../components/ProductForm';
 import PhotoMigration from '../components/PhotoMigration';
 import OrderForm from '../components/OrderForm';
+import { receivedDateKey, filterOrdersByReceivedDate } from '../utils/orderReport';
 import { useAuth } from '../context/AuthContext';
 import {
     subscribeToPageViews,
@@ -28,33 +29,12 @@ const AdminDashboard = () => {
     
     const [reportType, setReportType] = useState('monthly'); // 'monthly' | 'daily'
 
-    // Mes seleccionado (por defecto el actual)
-    const [selectedMonth, setSelectedMonth] = useState(() => {
-        const now = new Date();
-        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    });
-
-    // Día seleccionado (por defecto hoy)
-    const [selectedDay, setSelectedDay] = useState(() => {
-        const now = new Date();
-        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    });
-
-    const filteredOrders = React.useMemo(() => {
-        return orders.filter(order => {
-            if (!order.createdAt) return false;
-            const d = new Date(order.createdAt);
-            if (reportType === 'daily') {
-                if (!selectedDay) return true;
-                const [year, month, day] = selectedDay.split('-').map(Number);
-                return d.getFullYear() === year && (d.getMonth() + 1) === month && d.getDate() === day;
-            } else {
-                if (!selectedMonth) return true;
-                const [year, month] = selectedMonth.split('-').map(Number);
-                return d.getFullYear() === year && (d.getMonth() + 1) === month;
-            }
-        });
-    }, [orders, reportType, selectedMonth, selectedDay]);
+    // Usar la fecha de Chile para el período y para contar los pedidos recibidos.
+    const [selectedMonth, setSelectedMonth] = useState(() => receivedDateKey(new Date()).slice(0, 7));
+    const [selectedDay, setSelectedDay] = useState(() => receivedDateKey(new Date()));
+    const filteredOrders = React.useMemo(() => filterOrdersByReceivedDate(
+        orders, reportType, reportType === 'daily' ? selectedDay : selectedMonth
+    ), [orders, reportType, selectedMonth, selectedDay]);
 
     // Format period for display in titles
     const formattedPeriod = React.useMemo(() => {
