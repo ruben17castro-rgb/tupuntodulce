@@ -5,7 +5,7 @@ import { Plus, Edit2, Trash2, Eye, EyeOff, Lock, MessageCircle, Save, X as XIcon
 import ProductForm from '../components/ProductForm';
 import PhotoMigration from '../components/PhotoMigration';
 import OrderForm from '../components/OrderForm';
-import { receivedDateKey, filterOrdersByReceivedDate, buildOrderReport } from '../utils/orderReport';
+import { receivedDateKey, filterOrdersByReceivedDate } from '../utils/orderReport';
 import { useAuth } from '../context/AuthContext';
 import {
     subscribeToPageViews,
@@ -29,7 +29,7 @@ const AdminDashboard = () => {
     
     const [reportType, setReportType] = useState('monthly'); // 'monthly' | 'daily'
 
-    // Los períodos se calculan con el calendario de Chile, independientemente del dispositivo.
+    // Usar la fecha de Chile para el período y para contar los pedidos recibidos.
     const [selectedMonth, setSelectedMonth] = useState(() => receivedDateKey(new Date()).slice(0, 7));
     const [selectedDay, setSelectedDay] = useState(() => receivedDateKey(new Date()));
     const filteredOrders = React.useMemo(() => filterOrdersByReceivedDate(
@@ -63,7 +63,46 @@ const AdminDashboard = () => {
         }
     }, [reportType, selectedMonth, selectedDay]);
 
-    const reportData = React.useMemo(() => buildOrderReport(filteredOrders), [filteredOrders]);
+    const reportData = React.useMemo(() => {
+        const groups = {};
+        const uniqueProducts = new Set();
+
+        filteredOrders.forEach(order => {
+            if (!order.items) return;
+            order.items.forEach(item => {
+                // Eliminar la cantidad al final (ej: " x2")
+                const productName = item.name.replace(/\s*[xX]\s*\d+$/, '').trim();
+                uniqueProducts.add(productName);
+                if (!groups[productName]) {
+                    groups[productName] = [];
+                }
+                groups[productName].push({
+                    ...order,
+                    _reportItemName: item.name,
+                    _reportItemQuantity: item.quantity
+                });
+            });
+        });
+
+        const sortedProducts = Array.from(uniqueProducts).sort((a, b) => a.localeCompare(b));
+
+        // Ordenar pedidos por fecha y hora de entrega dentro de cada producto
+        sortedProducts.forEach(prod => {
+            groups[prod].sort((a, b) => {
+                const dateA = new Date(`${a.deliveryDate}T${a.deliveryTime}`);
+                const dateB = new Date(`${b.deliveryDate}T${b.deliveryTime}`);
+                return dateA - dateB;
+            });
+        });
+
+        return {
+            productsList: sortedProducts,
+            groups: groups
+        };
+    }, [filteredOrders]);
+
+    // Un pedido puede aparecer más de una vez en una sección si tiene varios ítems.
+    const countUniqueOrders = rows => new Set(rows.map(order => order.id)).size;
 
     const colorsHeader = ["#7C3AED", "#DB2777", "#D97706", "#0891B2", "#059669", "#DC2626"];
     const colorsRow = ["#F5F3FF", "#FDF2F8", "#FFFBEB", "#E0F2FE", "#D1FAE5", "#FEE2E2"];
@@ -230,7 +269,7 @@ const AdminDashboard = () => {
         doc.setFontSize(8);
         doc.setTextColor(100);
         doc.text("PERÍODO", 20, yPos + 8);
-        doc.text("PEDIDOS ÚNICOS", 60, yPos + 8);
+        doc.text("TOTAL DE PEDIDOS", 60, yPos + 8);
         doc.text("ORDENADO POR", 100, yPos + 8);
         doc.text("SECCIONES", 150, yPos + 8);
 
@@ -249,14 +288,8 @@ const AdminDashboard = () => {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
         doc.setTextColor(80);
-        const note = `Filtrado por fecha de recepción. ${reportData.detailLines} filas de producto; un pedido puede aparecer en varias secciones.`;
-        const noteLines = doc.splitTextToSize(note, 180);
-        doc.text(noteLines, 14, yPos);
-        yPos += noteLines.length * 4 + 5;
-        if (reportData.ordersWithoutItems) {
-            doc.text(`${reportData.ordersWithoutItems} pedido(s) sin detalle de productos.`, 14, yPos);
-            yPos += 6;
-        }
+        doc.text("Un pedido con varios productos puede aparecer en varias secciones.", 14, yPos);
+        yPos += 8;
 
         // Iterar sobre secciones de producto
         reportData.productsList.forEach((productName, idx) => {
@@ -285,15 +318,15 @@ const AdminDashboard = () => {
             doc.text(productName, 18, yPos + 7);
             
             doc.setFontSize(10);
-            const units = productOrders.reduce((sum, order) => sum + order._reportItemQuantity, 0);
-            const qtyText = `${productOrders.length} pedidos / ${units} unidades`;
+            const count = countUniqueOrders(productOrders);
+            const qtyText = `${count} ${count === 1 ? 'pedido' : 'pedidos'}`;
             doc.text(qtyText, 192, yPos + 7, { align: "right" });
 
             yPos += 10;
 
             const tableData = productOrders.map((order, oIdx) => {
                 const dateObj = new Date(order.createdAt);
-                const dateOrder = `${dateObj.toLocaleDateString('es-CL', {timeZone:'America/Santiago'})} ${dateObj.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone:'America/Santiago' })}\nID: ${order.id}`;
+                const dateOrder = `${dateObj.toLocaleDateString('es-CL')} ${dateObj.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}`;
                 const client = `${order.customerName}\n${order.customerPhone}`;
                 const delivery = `${order.deliveryDate}\n${order.deliveryTime}`;
                 let details = `${order._reportItemName} x${order._reportItemQuantity}`;
@@ -383,11 +416,10 @@ const AdminDashboard = () => {
             const headerColorHex = colorsHeader[idx % colorsHeader.length];
             const rowColorHex = colorsRow[idx % colorsRow.length];
             const productOrders = reportData.groups[productName];
-            const units = productOrders.reduce((sum, order) => sum + order._reportItemQuantity, 0);
             
             let filas = productOrders.map((order, oIdx) => {
                 const dateObj = new Date(order.createdAt);
-                const dateOrder = `${dateObj.toLocaleDateString('es-CL', {timeZone:'America/Santiago'})}<br>${dateObj.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone:'America/Santiago' })}<br><span style="font-size:10px;overflow-wrap:anywhere">ID: ${order.id}</span>`;
+                const dateOrder = `${dateObj.toLocaleDateString('es-CL')}<br>${dateObj.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}`;
                 const client = `<strong>${escapeHtml(order.customerName)}</strong><br><span style="color:#777">${escapeHtml(order.customerPhone)}</span>`;
                 const delivery = `${escapeHtml(order.deliveryDate)}<br><strong style="color:${headerColorHex}">${escapeHtml(order.deliveryTime)}</strong>`;
                 let details = `<strong>${escapeHtml(order._reportItemName)} x${order._reportItemQuantity}</strong>`;
@@ -411,7 +443,7 @@ const AdminDashboard = () => {
                 <div style="margin-bottom: 40px; page-break-inside: avoid;">
                     <div style="background-color: ${headerColorHex}; color: white; padding: 12px 15px; border-radius: 6px 6px 0 0; display: flex; justify-content: space-between; align-items: center;">
                         <h3 style="margin: 0; font-size: 16px;">${escapeHtml(productName)}</h3>
-                        <span style="font-size: 14px; font-weight: bold;">${productOrders.length} ${productOrders.length === 1 ? 'pedido' : 'pedidos'} · ${units} ${units === 1 ? 'unidad' : 'unidades'}</span>
+                        <span style="font-size: 14px; font-weight: bold;">${countUniqueOrders(productOrders)} ${countUniqueOrders(productOrders) === 1 ? 'pedido' : 'pedidos'}</span>
                     </div>
                     <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
                         <thead>
@@ -469,7 +501,7 @@ const AdminDashboard = () => {
                             <p style="margin: 4px 0 0 0; font-weight: 600; font-size: 15px; color: #333;">${periodLabel}</p>
                         </div>
                         <div style="flex: 1 1 120px;">
-                            <p style="margin: 0; font-size: 11px; color: #666; text-transform: uppercase;">Pedidos únicos</p>
+                            <p style="margin: 0; font-size: 11px; color: #666; text-transform: uppercase;">Total de pedidos</p>
                             <p style="margin: 4px 0 0 0; font-weight: 600; font-size: 15px; color: #333;">${filteredOrders.length}</p>
                         </div>
                         <div style="flex: 1 1 200px;">
@@ -482,8 +514,7 @@ const AdminDashboard = () => {
                         </div>
                     </div>
                     
-                    <p>Filtrado por fecha de recepción. ${reportData.detailLines} filas de producto; un pedido puede aparecer en varias secciones.</p>
-                    ${reportData.ordersWithoutItems ? `<p>${reportData.ordersWithoutItems} pedido(s) sin detalle de productos.</p>` : ''}
+                    <p>Un pedido con varios productos puede aparecer en varias secciones.</p>
                     ${htmlContent}
                     
                     ${reportData.productsList.length === 0 ? '<div style="padding: 40px; text-align: center; color: #999;">No hay pedidos en este período.</div>' : ''}
@@ -592,7 +623,6 @@ const AdminDashboard = () => {
                 </div>
                 {activeTab === 'orders' && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '15px', paddingBottom: '10px', flexWrap: 'wrap' }}>
-                        <span style={{fontSize:'0.85rem',color:'#555'}}>Período por fecha de recepción</span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#f1f5f9', padding: '4px', borderRadius: 'var(--radius-sm)' }}>
                             <button
                                 onClick={() => setReportType('monthly')}
@@ -1070,7 +1100,7 @@ const AdminDashboard = () => {
                                     <p style={{ margin: '4px 0 0 0', fontWeight: '600', fontSize: '15px', color: '#333' }}>{periodLabel}</p>
                                 </div>
                                 <div style={{ flex: '1 1 120px' }}>
-                                    <p style={{ margin: 0, fontSize: '11px', color: '#666', textTransform: 'uppercase' }}>Pedidos únicos</p>
+                                    <p style={{ margin: 0, fontSize: '11px', color: '#666', textTransform: 'uppercase' }}>Total de pedidos</p>
                                     <p style={{ margin: '4px 0 0 0', fontWeight: '600', fontSize: '15px', color: '#333' }}>{filteredOrders.length}</p>
                                 </div>
                                 <div style={{ flex: '1 1 200px' }}>
@@ -1085,20 +1115,17 @@ const AdminDashboard = () => {
                                 </div>
                             </div>
 
-                            <p style={{ color: '#555', fontSize: '0.9rem' }}>Filtrado por fecha de recepción. {reportData.detailLines} filas de producto; un pedido puede aparecer en varias secciones.</p>
-                            {reportData.ordersWithoutItems > 0 && <p role="alert">{reportData.ordersWithoutItems} pedido(s) sin detalle de productos.</p>}
-
+                            <p style={{ color: '#555', fontSize: '0.9rem' }}>Un pedido con varios productos puede aparecer en varias secciones.</p>
                             {reportData.productsList.map((productName, idx) => {
                                 const headerColor = colorsHeader[idx % colorsHeader.length];
                                 const rowColor = colorsRow[idx % colorsRow.length];
                                 const productOrders = reportData.groups[productName];
-                                const units = productOrders.reduce((sum, order) => sum + order._reportItemQuantity, 0);
 
                                 return (
                                     <div key={productName} style={{ marginBottom: '40px', pageBreakInside: 'avoid' }}>
                                         <div style={{ backgroundColor: headerColor, color: 'white', padding: '12px 15px', borderRadius: '6px 6px 0 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                             <h3 style={{ margin: 0, fontSize: '16px' }}>{productName}</h3>
-                                            <span style={{ fontSize: '14px', fontWeight: 'bold' }}>{productOrders.length} {productOrders.length === 1 ? 'pedido' : 'pedidos'} · {units} {units === 1 ? 'unidad' : 'unidades'}</span>
+                                            <span style={{ fontSize: '14px', fontWeight: 'bold' }}>{countUniqueOrders(productOrders)} {countUniqueOrders(productOrders) === 1 ? 'pedido' : 'pedidos'}</span>
                                         </div>
                                         <div className="tabla-wrapper">
                                             <table className="tabla-reporte" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
@@ -1116,8 +1143,8 @@ const AdminDashboard = () => {
                                                         <tr key={order.id} style={{ backgroundColor: oIdx % 2 !== 0 ? rowColor : 'white', borderBottom: '1px solid #eee' }}>
                                                             <td style={{ padding: '12px', textAlign: 'center', verticalAlign: 'top', border: 'none' }}>{oIdx + 1}</td>
                                                             <td style={{ padding: '12px', verticalAlign: 'top', color: '#777', fontSize: '0.85em', border: 'none' }}>
-                                                                {new Date(order.createdAt).toLocaleDateString('es-CL', {timeZone:'America/Santiago'})}<br/>
-                                                                {new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone:'America/Santiago' })}<br/><small style={{overflowWrap:'anywhere'}}>ID: {order.id}</small>
+                                                                {new Date(order.createdAt).toLocaleDateString('es-CL')}<br/>
+                                                                {new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}
                                                             </td>
                                                             <td style={{ padding: '12px', verticalAlign: 'top', border: 'none' }}>
                                                                 <strong style={{ color: '#333' }}>{order.customerName}</strong><br/>
@@ -1145,8 +1172,8 @@ const AdminDashboard = () => {
                                             {productOrders.map((order, oIdx) => (
                                                 <div key={order.id} className="card-pedido">
                                                     <div className="card-pedido-header" style={{ backgroundColor: headerColor }}>
-                                                        <span>#{oIdx + 1} · ID: {order.id}</span>
-                                                        <span>📅 {new Date(order.createdAt).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })} 🕒 {new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' })}</span>
+                                                        <span>#{oIdx + 1}</span>
+                                                        <span>📅 {new Date(order.createdAt).toLocaleDateString('es-CL')} 🕒 {new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</span>
                                                     </div>
                                                     <div className="card-pedido-body">
                                                         <div><span className="label">Cliente:</span> <strong>{order.customerName}</strong></div>
@@ -1187,8 +1214,8 @@ const AdminDashboard = () => {
                                     {orders.map(order => (
                                         <tr key={order.id} style={{ borderBottom: '1px solid #eee' }}>
                                             <td style={{ padding: '15px', verticalAlign: 'top', fontSize: '0.9rem' }}>
-                                                {new Date(order.createdAt).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })}<br/>
-                                                <span style={{ fontSize: '0.85em', color: '#666' }}>{new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' })}</span>
+                                                {new Date(order.createdAt).toLocaleDateString('es-CL')}<br/>
+                                                <span style={{ fontSize: '0.85em', color: '#666' }}>{new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</span>
                                             </td>
                                             <td style={{ padding: '15px', verticalAlign: 'top' }}>
                                                 <div style={{ fontWeight: '600' }}>{order.customerName}</div>
@@ -1237,7 +1264,7 @@ const AdminDashboard = () => {
                         {orders.map(order => (
                             <div key={order.id} className="mobile-order-card">
                                 <div className="moc-header">
-                                    <span className="moc-date">{new Date(order.createdAt).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })} {new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' })}</span>
+                                    <span className="moc-date">{new Date(order.createdAt).toLocaleDateString('es-CL')} {new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</span>
                                     <button
                                         onClick={() => {
                                             if (window.confirm('¿Estás seguro de eliminar este pedido del historial?')) {
