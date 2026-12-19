@@ -1,0 +1,43 @@
+const colors = ['#7C3AED', '#DB2777', '#D97706', '#0891B2', '#059669', '#DC2626'];
+const text = value => String(value ?? '');
+const escapeHtml = value => text(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const normalizedName = name => text(name).trim().replace(/\s+/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+const normalizedPhone = phone => {
+    const digits = text(phone).replace(/\D/g, '');
+    return digits.length === 11 && digits.startsWith('56') ? digits.slice(2) : digits;
+};
+
+export function groupCustomerOrders(orders) {
+    const customers = new Map();
+    orders.forEach(order => {
+        const name = text(order.customerName).trim() || 'Cliente sin nombre';
+        const phone = text(order.customerPhone).trim();
+        // Missing names must not merge unrelated customers.
+        const key = name === 'Cliente sin nombre' ? `sin-nombre:${order.id}` : `${normalizedName(name)}|${normalizedPhone(phone)}`;
+        if (!customers.has(key)) customers.set(key, { name, phone, groups: new Map(), orders: [] });
+        const customer = customers.get(key);
+        customer.orders.push(order);
+        for (const item of Array.isArray(order.items) ? order.items : []) {
+            const itemName = text(item.name) || 'Producto sin nombre';
+            const product = itemName.replace(/\s*[xX]\s*\d+$/, '').trim();
+            if (!customer.groups.has(product)) customer.groups.set(product, []);
+            customer.groups.get(product).push({ order, item });
+        }
+    });
+    return [...customers.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+export function customerReportHtml(orders, period) {
+    const customers = groupCustomerOrders(orders);
+    const productNames = [...new Set(customers.flatMap(c => [...c.groups.keys()]))].sort((a, b) => a.localeCompare(b, 'es'));
+    const sections = customers.map(customer => {
+        const products = [...customer.groups.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'));
+        const productHtml = products.map(([name, entries]) => {
+            const color = colors[productNames.indexOf(name) % colors.length];
+            const rows = entries.map(({ order, item }) => `<tr><td>${escapeHtml(order.deliveryDate)}<br>${escapeHtml(order.deliveryTime)}</td><td><strong>${escapeHtml(item.name)} x${escapeHtml(item.quantity)}</strong>${order.comments ? `<div class="notes">Notas: ${escapeHtml(order.comments)}</div>` : ''}</td><td>${escapeHtml(new Date(order.createdAt).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'short', timeStyle: 'short' }))}</td></tr>`).join('');
+            return `<section><h3 style="background:${color}">${escapeHtml(name)}</h3><table><thead><tr><th>Entrega</th><th>Detalle productos</th><th>Pedido recibido</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+        }).join('');
+        return `<article><div class="customer"><h2>${escapeHtml(customer.name)}</h2><span>${escapeHtml(customer.phone)}</span><span>${customer.orders.length} ${customer.orders.length === 1 ? 'pedido' : 'pedidos'}</span></div>${productHtml || '<p>Este cliente tiene pedidos sin detalle de productos.</p>'}</article>`;
+    }).join('');
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Pedidos por cliente</title><style>body{font:14px Arial,sans-serif;color:#333;margin:32px}header{border-bottom:3px solid #3AAFA9;margin-bottom:20px}h1{font-size:26px;margin-bottom:4px}.customer{background:#e8f8f7;border:1px solid #3aafa9;padding:12px;margin:20px 0 12px;display:flex;flex-wrap:wrap;gap:12px;align-items:baseline}.customer h2{font-size:19px;margin:0 auto 0 0}section{margin-bottom:18px;break-inside:avoid}h3{color:white;padding:10px;margin:0;border-radius:5px 5px 0 0}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid #ddd}th{font-size:12px;color:#555}.notes{font-size:12px;color:#666;margin-top:5px}@media print{body{margin:12mm}article+article{break-before:page}section{break-inside:avoid}h3{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><header><h1>Tu Punto Dulce</h1><p>Reporte de pedidos por cliente · Recibidos: ${escapeHtml(period)}</p></header>${sections || '<p>No hay pedidos en este período.</p>'}</body></html>`;
+}
