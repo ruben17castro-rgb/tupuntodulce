@@ -22,7 +22,7 @@ const AdminDashboard = () => {
     const [editingProduct, setEditingProduct] = useState(null);
     const [pageViews, setPageViews] = useState(0);
     const [orders, setOrders] = useState([]);
-    const [activeTab, setActiveTab] = useState('products'); // 'products' or 'orders'
+    const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get('vista') === 'pedidos' ? 'orders' : 'products'); // 'products' or 'orders'
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isOrderFormOpen, setIsOrderFormOpen] = useState(false);
@@ -405,6 +405,15 @@ const AdminDashboard = () => {
     
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[character]));
 
+    const bindReportBackButton = (reportWindow) => {
+        reportWindow.document.getElementById('volver-pedidos')?.addEventListener('click', () => {
+            reportWindow.close();
+            if (!reportWindow.closed) {
+                reportWindow.location.href = `${window.location.origin}/admin-panel?vista=pedidos`;
+            }
+        });
+    };
+
     const printCustomerReport = () => {
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
@@ -414,6 +423,7 @@ const AdminDashboard = () => {
         printWindow.document.open();
         printWindow.document.write(customerReportHtml(filteredOrders, periodLabel));
         printWindow.document.close();
+        bindReportBackButton(printWindow);
         printWindow.focus();
         printWindow.print();
     };
@@ -487,6 +497,7 @@ const AdminDashboard = () => {
                     <meta name="viewport" content="width=device-width, initial-scale=1.0">
                     <style>
                         body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; color: #333; margin: 40px; }
+                        .report-back { border: 0; border-radius: 8px; background: #3AAFA9; color: white; font-weight: 600; padding: 12px 16px; margin-bottom: 20px; cursor: pointer; }
                         @media print {
                             body { margin: 0; padding: 20px; }
                             .no-print { display: none; }
@@ -496,6 +507,7 @@ const AdminDashboard = () => {
                     </style>
                 </head>
                 <body>
+                    <button type="button" id="volver-pedidos" class="no-print report-back">← Volver a pedidos</button>
                     <div style="border-bottom: 3px solid #3AAFA9; padding-bottom: 15px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: flex-end;">
                         <div>
                             <h1 style="margin: 0; font-size: 28px; color: #111; font-weight: bold;">Tu Punto Dulce</h1>
@@ -544,6 +556,7 @@ const AdminDashboard = () => {
             </html>
         `);
         printWindow.document.close();
+        bindReportBackButton(printWindow);
     };
 
     const handlePrintBrowser = () => {
@@ -1101,6 +1114,7 @@ const AdminDashboard = () => {
 
                     {showReport ? (
                         <div className="report-area" style={{ padding: '40px', backgroundColor: 'white' }}>
+                            <button type="button" className="btn btn-secondary no-print" onClick={() => setShowReport(false)} style={{ marginBottom: '20px' }}>← Volver a pedidos</button>
                             <div style={{ borderBottom: '3px solid #3AAFA9', paddingBottom: '15px', marginBottom: '30px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                                 <div>
                                     <h1 style={{ margin: 0, fontSize: '28px', color: '#111', fontWeight: 'bold' }}>Tu Punto Dulce</h1>
