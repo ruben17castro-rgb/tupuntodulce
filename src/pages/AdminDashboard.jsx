@@ -1,17 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useProducts } from '../context/ProductContextCore';
 import { useSettings } from '../context/SettingsContextCore';
-import { Plus, Edit2, Trash2, Eye, EyeOff, Lock, MessageCircle, Save, X as XIcon, LogOut, BarChart2, Download } from 'lucide-react';
+import { Plus, Edit2, Trash2, Archive, RotateCcw, Eye, EyeOff, Lock, MessageCircle, Save, X as XIcon, LogOut, BarChart2, Download } from 'lucide-react';
 import ProductForm from '../components/ProductForm';
 import PhotoMigration from '../components/PhotoMigration';
 import OrderForm from '../components/OrderForm';
+import OrderTools, { OrderStatusSelect } from '../components/OrderTools';
+import { filterAdminOrders } from '../utils/adminOrders';
 import { customerReportHtml } from '../utils/customerReport';
 import { receivedDateKey, filterOrdersByReceivedDate } from '../utils/orderReport';
 import { useAuth } from '../context/AuthContext';
 import {
     subscribeToPageViews,
     subscribeToOrders,
-    deleteOrderFirebase,
+    updateOrderStatusFirebase,
+    setOrderArchivedFirebase,
     saveOrderFirebase
 } from '../services/firebaseService';
 
@@ -21,7 +24,17 @@ const AdminDashboard = () => {
     const { logout } = useAuth();
     const [editingProduct, setEditingProduct] = useState(null);
     const [pageViews, setPageViews] = useState(0);
-    const [orders, setOrders] = useState([]);
+    const [allOrders, setAllOrders] = useState([]);
+    const [orderSync, setOrderSync] = useState({ fromCache: null, error: null });
+    const [orderSearch, setOrderSearch] = useState('');
+    const [orderStatusFilter, setOrderStatusFilter] = useState('');
+    const [deliveryFilter, setDeliveryFilter] = useState('');
+    const [showArchived, setShowArchived] = useState(false);
+    const [newOrderCount, setNewOrderCount] = useState(0);
+    const [busyOrderId, setBusyOrderId] = useState(null);
+    const orderBaseline = React.useRef(null);
+    const orders = React.useMemo(() => allOrders.filter(order => !order.archived), [allOrders]);
+    const visibleOrders = React.useMemo(() => filterAdminOrders(allOrders, { search: orderSearch, status: orderStatusFilter, deliveryDate: deliveryFilter, showArchived }), [allOrders, orderSearch, orderStatusFilter, deliveryFilter, showArchived]);
     const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get('vista') === 'pedidos' ? 'orders' : 'products'); // 'products' or 'orders'
 
     const [isFormOpen, setIsFormOpen] = useState(false);
@@ -118,12 +131,39 @@ const AdminDashboard = () => {
 
     // Subscribe to orders
     useEffect(() => {
-        const unsubscribe = subscribeToOrders((newOrders) => {
-            setOrders(newOrders);
-        });
+        const unsubscribe = subscribeToOrders((newOrders, metadata) => {
+            if (!metadata.fromCache) {
+                const currentIds = new Set(newOrders.map(order => order.id));
+                if (orderBaseline.current) {
+                    const added = newOrders.filter(order => !orderBaseline.current.has(order.id) && !order.archived).length;
+                    if (added) setNewOrderCount(count => count + added);
+                }
+                orderBaseline.current = currentIds;
+            }
+            setAllOrders(newOrders);
+        }, setOrderSync);
         return () => unsubscribe();
     }, []);
 
+
+    const handleOrderStatus = async (order, status) => {
+        if (status === 'cancelado' && !window.confirm('Marcar como cancelado no devuelve el stock automáticamente. ¿Continuar?')) return;
+        if (!navigator.onLine) { window.alert('No hay conexión. Reintenta cuando vuelva Internet.'); return; }
+        setBusyOrderId(order.id);
+        try { await updateOrderStatusFirebase(order.id, status); }
+        catch (error) { console.error(error); window.alert('No se pudo actualizar el estado. Reintenta.'); }
+        finally { setBusyOrderId(null); }
+    };
+
+    const handleArchiveOrder = async order => {
+        const next = !order.archived;
+        if (next && !window.confirm('¿Archivar este pedido? Podrás recuperarlo en Ver archivados. Se excluirá de los reportes mientras esté archivado.')) return;
+        if (!navigator.onLine) { window.alert('No hay conexión. Reintenta cuando vuelva Internet.'); return; }
+        setBusyOrderId(order.id);
+        try { await setOrderArchivedFirebase(order.id, next); }
+        catch (error) { console.error(error); window.alert('No se pudo actualizar el historial. Reintenta.'); }
+        finally { setBusyOrderId(null); }
+    };
 
     // Montly Sales and Average Order stats
     const stats = React.useMemo(() => {
@@ -269,7 +309,7 @@ const AdminDashboard = () => {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
         doc.setTextColor(100);
-        doc.text("PERÍODO", 20, yPos + 8);
+        doc.text("RECEPCIÓN", 20, yPos + 8);
         doc.text("POR PRODUCTO", 60, yPos + 8);
         doc.text("ORDENADO POR", 100, yPos + 8);
         doc.text("SECCIONES", 150, yPos + 8);
@@ -289,7 +329,7 @@ const AdminDashboard = () => {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
         doc.setTextColor(80);
-        doc.text(`Total por producto: ${reportLineCount} lineas; compras registradas: ${filteredOrders.length}.`, 14, yPos);
+        doc.text(`Por producto: ${reportLineCount}; compras: ${filteredOrders.length}. Incluye cancelados; excluye archivados.`, 14, yPos);
         yPos += 8;
 
         // Iterar sobre secciones de producto
@@ -523,7 +563,7 @@ const AdminDashboard = () => {
 
                     <div style="background-color: #E8F8F7; border: 1px solid #3AAFA9; border-radius: 8px; padding: 15px; margin-bottom: 30px; display: flex; flex-wrap: wrap; gap: 20px;">
                         <div style="flex: 1 1 120px;">
-                            <p style="margin: 0; font-size: 11px; color: #666; text-transform: uppercase;">Período</p>
+                            <p style="margin: 0; font-size: 11px; color: #666; text-transform: uppercase;">Período de recepción</p>
                             <p style="margin: 4px 0 0 0; font-weight: 600; font-size: 15px; color: #333;">${periodLabel}</p>
                         </div>
                         <div style="flex: 1 1 120px;">
@@ -540,7 +580,7 @@ const AdminDashboard = () => {
                         </div>
                     </div>
                     
-                    <p>Pedidos por producto: ${reportLineCount} líneas de ${filteredOrders.length} compras registradas.</p>
+                    <p>Pedidos por producto: ${reportLineCount} líneas de ${filteredOrders.length} compras registradas. Incluye cancelados; excluye archivados.</p>
                     ${htmlContent}
                     
                     ${reportData.productsList.length === 0 ? '<div style="padding: 40px; text-align: center; color: #999;">No hay pedidos en este período.</div>' : ''}
@@ -1113,6 +1153,8 @@ const AdminDashboard = () => {
                         </button>
                     </div>
 
+                    {!showReport && <OrderTools allOrders={allOrders} products={products} sync={orderSync} search={orderSearch} setSearch={setOrderSearch} status={orderStatusFilter} setStatus={setOrderStatusFilter} deliveryDate={deliveryFilter} setDeliveryDate={setDeliveryFilter} showArchived={showArchived} setShowArchived={setShowArchived} newCount={newOrderCount} dismissNew={() => setNewOrderCount(0)} openProducts={() => setActiveTab('products')} />}
+
                     {showReport ? (
                         <div className="report-area" style={{ padding: '40px', backgroundColor: 'white' }}>
                             <button type="button" className="btn btn-secondary no-print" onClick={() => setShowReport(false)} style={{ marginBottom: '20px' }}>← Volver a pedidos</button>
@@ -1133,7 +1175,7 @@ const AdminDashboard = () => {
 
                             <div style={{ backgroundColor: '#E8F8F7', border: '1px solid #3AAFA9', borderRadius: '8px', padding: '15px', marginBottom: '30px', display: 'flex', flexWrap: 'wrap', gap: '20px' }}>
                                 <div style={{ flex: '1 1 120px' }}>
-                                    <p style={{ margin: 0, fontSize: '11px', color: '#666', textTransform: 'uppercase' }}>Período</p>
+                                    <p style={{ margin: 0, fontSize: '11px', color: '#666', textTransform: 'uppercase' }}>Período de recepción</p>
                                     <p style={{ margin: '4px 0 0 0', fontWeight: '600', fontSize: '15px', color: '#333' }}>{periodLabel}</p>
                                 </div>
                                 <div style={{ flex: '1 1 120px' }}>
@@ -1152,7 +1194,7 @@ const AdminDashboard = () => {
                                 </div>
                             </div>
 
-                            <p style={{ color: '#555', fontSize: '0.9rem' }}>Pedidos por producto: {reportLineCount} líneas de {filteredOrders.length} compras registradas.</p>
+                            <p style={{ color: '#555', fontSize: '0.9rem' }}>Pedidos por producto: {reportLineCount} líneas de {filteredOrders.length} compras registradas. Incluye cancelados; excluye archivados.</p>
                             {reportData.productsList.map((productName, idx) => {
                                 const headerColor = colorsHeader[idx % colorsHeader.length];
                                 const rowColor = colorsRow[idx % colorsRow.length];
@@ -1248,7 +1290,7 @@ const AdminDashboard = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {orders.map(order => (
+                                    {visibleOrders.map(order => (
                                         <tr key={order.id} style={{ borderBottom: '1px solid #eee' }}>
                                             <td style={{ padding: '15px', verticalAlign: 'top', fontSize: '0.9rem' }}>
                                                 {new Date(order.createdAt).toLocaleDateString('es-CL')}<br/>
@@ -1257,6 +1299,7 @@ const AdminDashboard = () => {
                                             <td style={{ padding: '15px', verticalAlign: 'top' }}>
                                                 <div style={{ fontWeight: '600' }}>{order.customerName}</div>
                                                 <div style={{ fontSize: '0.85rem', color: '#666' }}>{order.customerPhone}</div>
+                                                <OrderStatusSelect order={order} onChange={handleOrderStatus} busy={busyOrderId === order.id} />
                                             </td>
                                             <td style={{ padding: '15px', verticalAlign: 'top' }}>
                                                 <div>{order.deliveryDate}</div>
@@ -1281,15 +1324,13 @@ const AdminDashboard = () => {
                                             </td>
                                             <td className="no-print" style={{ padding: '15px', textAlign: 'right' }}>
                                                 <button
-                                                    onClick={() => {
-                                                        if (window.confirm('¿Estás seguro de eliminar este pedido del historial?')) {
-                                                            deleteOrderFirebase(order.id);
-                                                        }
-                                                    }}
-                                                    style={{ background: 'none', color: '#ff6b6b' }}
-                                                    title="Eliminar de historial"
+                                                    onClick={() => handleArchiveOrder(order)}
+                                                    disabled={busyOrderId === order.id}
+                                                    style={{ background: 'none', color: '#475569' }}
+                                                    title={order.archived ? 'Restaurar pedido' : 'Archivar pedido'}
+                                                    aria-label={order.archived ? 'Restaurar pedido' : 'Archivar pedido'}
                                                 >
-                                                    <Trash2 size={18} />
+                                                    {order.archived ? <RotateCcw size={18} /> : <Archive size={18} />} {order.archived ? 'Restaurar' : 'Archivar'}
                                                 </button>
                                             </td>
                                         </tr>
@@ -1298,25 +1339,24 @@ const AdminDashboard = () => {
                             </table>
 
                     <div className="orders-mobile print-only-hide">
-                        {orders.map(order => (
+                        {visibleOrders.map(order => (
                             <div key={order.id} className="mobile-order-card">
                                 <div className="moc-header">
                                     <span className="moc-date">{new Date(order.createdAt).toLocaleDateString('es-CL')} {new Date(order.createdAt).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</span>
                                     <button
-                                        onClick={() => {
-                                            if (window.confirm('¿Estás seguro de eliminar este pedido del historial?')) {
-                                                deleteOrderFirebase(order.id);
-                                            }
-                                        }}
+                                        onClick={() => handleArchiveOrder(order)}
+                                        disabled={busyOrderId === order.id}
                                         className="moc-delete"
-                                        title="Eliminar de historial"
+                                        title={order.archived ? 'Restaurar pedido' : 'Archivar pedido'}
+                                        aria-label={order.archived ? 'Restaurar pedido' : 'Archivar pedido'}
                                     >
-                                        <Trash2 size={16} />
+                                        {order.archived ? <RotateCcw size={16} /> : <Archive size={16} />} {order.archived ? 'Restaurar' : 'Archivar'}
                                     </button>
                                 </div>
                                 <div className="moc-customer">
                                     <strong>{order.customerName}</strong>
                                     <span>{order.customerPhone}</span>
+                                    <OrderStatusSelect order={order} onChange={handleOrderStatus} busy={busyOrderId === order.id} />
                                 </div>
                                 <div className="moc-delivery">
                                     <span>Entrega: {order.deliveryDate}</span>
@@ -1343,9 +1383,9 @@ const AdminDashboard = () => {
                     </>
                     )}
 
-                    {orders.length === 0 && !showReport && (
+                    {visibleOrders.length === 0 && !showReport && (
                         <div style={{ padding: '40px', textAlign: 'center', color: '#999' }}>
-                            No hay pedidos registrados.
+                            No hay pedidos que coincidan con los filtros.
                         </div>
                     )}
                 </div>
