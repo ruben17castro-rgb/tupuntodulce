@@ -1,0 +1,32 @@
+export const ORDER_STATUSES = [
+    ['pendiente', 'Pendiente'], ['confirmado', 'Confirmado'], ['preparacion', 'En preparación'],
+    ['listo', 'Listo'], ['entregado', 'Entregado'], ['cancelado', 'Cancelado']
+];
+
+const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
+
+export function filterAdminOrders(orders, { search = '', status = '', deliveryDate = '', showArchived = false } = {}) {
+    const terms = normalize(search);
+    return orders.filter(order => {
+        if (Boolean(order.archived) !== showArchived) return false;
+        if (status && (order.status || 'pendiente') !== status) return false;
+        if (deliveryDate && order.deliveryDate !== deliveryDate) return false;
+        const fields = [order.customerName, order.customerPhone, ...(Array.isArray(order.items) ? order.items.map(item => item.name) : [])];
+        return !terms || fields.some(value => normalize(value).includes(terms));
+    });
+}
+
+export function upcomingDeliveries(orders, today) {
+    return orders.filter(order => !order.archived && !['entregado', 'cancelado'].includes(order.status) && /^\d{4}-\d{2}-\d{2}$/.test(order.deliveryDate || '') && order.deliveryDate >= today)
+        .slice().sort((a, b) => `${a.deliveryDate}T${a.deliveryTime || '99:99'}`.localeCompare(`${b.deliveryDate}T${b.deliveryTime || '99:99'}`));
+}
+
+export function lowStockItems(products, threshold = 3) {
+    const result = [];
+    for (const product of products.filter(p => p.active)) {
+        if (product.hasPacks && Array.isArray(product.packs) && product.packs.length) {
+            for (const pack of product.packs) if (Number.isFinite(Number(pack.stock)) && Number(pack.stock) <= threshold) result.push({ key: `${product.id}:${pack.id}`, name: `${product.name} — ${pack.name}`, stock: Number(pack.stock) });
+        } else if (Number.isFinite(Number(product.stock)) && Number(product.stock) <= threshold) result.push({ key: product.id, name: product.name, stock: Number(product.stock) });
+    }
+    return result.sort((a, b) => a.stock - b.stock || a.name.localeCompare(b.name, 'es'));
+}
