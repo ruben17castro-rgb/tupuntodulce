@@ -365,9 +365,10 @@ export const saveOrderFirebase = async (orderData, orderId) => {
 /**
  * Suscripción a los pedidos en tiempo real
  */
-export const subscribeToOrders = (callback) => {
+export const subscribeToOrders = (callback, onStatus = () => {}) => {
     const q = query(collection(db, ORDERS_COLLECTION), orderBy("creadoEn", "desc"));
-    return onSnapshot(q, (snapshot) => {
+    return onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
+        onStatus({ fromCache: snapshot.metadata.fromCache, error: null });
         const orders = snapshot.docs.map(doc => {
             const data = doc.data();
             // Handle timestamp safely
@@ -386,14 +387,19 @@ export const subscribeToOrders = (callback) => {
                 items: data.items,
                 total: data.total,
                 createdAt: createdAt,
-                status: data.estado
+                status: data.estado,
+                archived: data.archivado === true
             };
         });
-        callback(orders);
+        callback(orders, snapshot.metadata);
     }, (error) => {
         console.error("Error subscribing to orders:", error);
+        onStatus({ fromCache: true, error });
     });
 };
+
+export const updateOrderStatusFirebase = (id, status) => updateDoc(doc(db, ORDERS_COLLECTION, id), { estado: status });
+export const setOrderArchivedFirebase = (id, archived) => updateDoc(doc(db, ORDERS_COLLECTION, id), { archivado: archived });
 
 /**
  * Elimina un pedido (Admin)
