@@ -7,6 +7,7 @@ import PhotoMigration from '../components/PhotoMigration';
 import OrderForm from '../components/OrderForm';
 import OrderTools, { OrderStatusSelect } from '../components/OrderTools';
 import { filterAdminOrders } from '../utils/adminOrders';
+import './AdminDashboard.css';
 import { customerReportHtml } from '../utils/customerReport';
 import { receivedDateKey, filterOrdersByReceivedDate } from '../utils/orderReport';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +24,12 @@ const AdminDashboard = () => {
     const { whatsappNumber, bankDetails, updateWhatsAppNumber, updateBankDetails } = useSettings();
     const { logout } = useAuth();
     const [editingProduct, setEditingProduct] = useState(null);
+    const [productSearch, setProductSearch] = useState('');
+    const visibleProducts = React.useMemo(() => {
+        const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+        const term = normalize(productSearch).trim();
+        return term ? products.filter(product => normalize(product.name).includes(term)) : products;
+    }, [products, productSearch]);
     const [pageViews, setPageViews] = useState(0);
     const [allOrders, setAllOrders] = useState([]);
     const [orderSync, setOrderSync] = useState({ fromCache: null, error: null });
@@ -619,75 +626,21 @@ const AdminDashboard = () => {
 
 
     return (
-        <div className="container" style={{ padding: '40px 20px', fontFamily: 'var(--font-body)' }}>
-            <div className="no-print" style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '30px'
-            }}>
-                <h1 style={{ fontSize: '2rem', fontFamily: 'var(--font-body)' }}>Panel de Administración</h1>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                    <button
-                        onClick={logout}
-                        className="btn btn-secondary"
-                        style={{ display: 'flex', gap: '8px', alignItems: 'center', backgroundColor: '#f8f9fa', border: '1px solid #ddd', color: '#666' }}
-                    >
-                        <LogOut size={18} />
-                        Cerrar Sesión
-                    </button>
-                    <button onClick={handleAdd} className="btn btn-primary" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        <Plus size={20} />
-                        Nuevo Producto
-                    </button>
+        <div className="container admin-shell" style={{ padding: '40px 20px', fontFamily: 'var(--font-body)' }}>
+            <header className="no-print admin-header">
+                <div className="admin-brand"><div className="admin-brand-icon" aria-hidden="true">✦</div><div><span className="admin-brand-name">Tu Punto Dulce</span><h1>Panel de administración</h1></div></div>
+                <div className="admin-header-actions">
+                    <button onClick={logout} className="btn btn-secondary admin-logout"><LogOut size={18} /> Cerrar sesión</button>
+                    {activeTab === 'orders' && <button onClick={() => setShowReport(true)} className="btn btn-primary"><BarChart2 size={18} /> Reportes</button>}
                 </div>
+            </header>
 
-            </div>
-
-            <PhotoMigration />
-
-            {/* Tabs Navigation */}
-            <div className="no-print" style={{
-                display: 'flex',
-                gap: '20px',
-                marginBottom: '20px',
-                borderBottom: '1px solid #eee',
-                paddingBottom: '0',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap'
-            }}>
-                <div style={{ display: 'flex', gap: '20px' }}>
-                    <button
-                        onClick={() => setActiveTab('products')}
-                        style={{
-                            padding: '10px 20px',
-                            background: 'none',
-                            border: 'none',
-                            borderBottom: activeTab === 'products' ? '3px solid var(--color-primary)' : '3px solid transparent',
-                            color: activeTab === 'products' ? 'var(--color-primary)' : '#666',
-                            fontWeight: activeTab === 'products' ? '600' : '400',
-                            cursor: 'pointer',
-                            fontSize: '1.1rem'
-                        }}
-                    >
-                        Productos
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('orders')}
-                        style={{
-                            padding: '10px 20px',
-                            background: 'none',
-                            border: 'none',
-                            borderBottom: activeTab === 'orders' ? '3px solid var(--color-primary)' : '3px solid transparent',
-                            color: activeTab === 'orders' ? 'var(--color-primary)' : '#666',
-                            fontWeight: activeTab === 'orders' ? '600' : '400',
-                            cursor: 'pointer',
-                            fontSize: '1.1rem'
-                        }}
-                    >
-                        Pedidos
-                    </button>
-                </div>
+            <div className="no-print admin-navigation">
+                <nav className="admin-tabs" aria-label="Secciones del panel">
+                    <button type="button" className={activeTab === 'orders' ? 'active' : ''} onClick={() => { setActiveTab('orders'); setShowReport(false); }} aria-current={activeTab === 'orders' ? 'page' : undefined}>Pedidos</button>
+                    <button type="button" className={activeTab === 'products' ? 'active' : ''} onClick={() => setActiveTab('products')} aria-current={activeTab === 'products' ? 'page' : undefined}>Productos</button>
+                    <button type="button" className={activeTab === 'settings' ? 'active' : ''} onClick={() => setActiveTab('settings')} aria-current={activeTab === 'settings' ? 'page' : undefined}>Configuración</button>
+                </nav>
                 {activeTab === 'orders' && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '15px', paddingBottom: '10px', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#f1f5f9', padding: '4px', borderRadius: 'var(--radius-sm)' }}>
@@ -763,7 +716,7 @@ const AdminDashboard = () => {
             </div>
 
             {/* Top Stats Section */}
-            <div className="no-print" style={{
+            {activeTab !== 'settings' && <div className="no-print admin-metrics" style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
                 gap: '20px',
@@ -852,10 +805,11 @@ const AdminDashboard = () => {
                         </div>
                     </>
                 )}
-            </div>
+            </div>}
 
-            {activeTab === 'products' ? (
+            {activeTab !== 'orders' ? (
                 <>
+                    {activeTab === 'settings' && <><h2 className="admin-section-title">Configuración</h2><PhotoMigration />
                     {/* Configuration Section (WhatsApp & Bank) */}
                     <div className="no-print seccion-configuracion" style={{
                         backgroundColor: 'white',
@@ -960,9 +914,11 @@ const AdminDashboard = () => {
                                 </div>
                             )}
                         </div>
-                    </div>
+                    </div></>}
 
-                    <div style={{
+                    {activeTab === 'products' && <><div className="admin-section-heading"><div><p className="admin-kicker">CATÁLOGO</p><h2 className="admin-section-title">Productos</h2><p>Administra precios, stock y disponibilidad.</p></div><button type="button" onClick={handleAdd} className="btn btn-primary"><Plus size={18} /> Nuevo producto</button></div>
+                    <div className="admin-product-search"><label htmlFor="buscar-producto">Buscar producto</label><input id="buscar-producto" type="search" placeholder="Buscar producto por nombre" value={productSearch} onChange={e => setProductSearch(e.target.value)} /></div>
+                    <div className="admin-products-surface" style={{
                         backgroundColor: 'white',
                         borderRadius: 'var(--radius-md)',
                         boxShadow: 'var(--shadow-sm)',
@@ -979,7 +935,7 @@ const AdminDashboard = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {products.map(product => (
+                                {visibleProducts.map(product => (
                                     <tr key={product.id} style={{ borderBottom: '1px solid #eee' }}>
                                         <td style={{ padding: '15px', display: 'flex', alignItems: 'center', gap: '15px' }}>
                                             <img
@@ -1048,7 +1004,7 @@ const AdminDashboard = () => {
                         </table>
 
                         <div className="productos-cards">
-                            {products.map(product => (
+                            {visibleProducts.map(product => (
                                 <div key={product.id} className="admin-product-card">
                                     <div className="top-row">
                                         <img src={product.image} alt={product.name} style={{ opacity: product.active ? 1 : 0.5 }} />
@@ -1091,22 +1047,22 @@ const AdminDashboard = () => {
                             ))}
                         </div>
 
-                        {products.length === 0 && (
+                        {visibleProducts.length === 0 && (
                             <div style={{ padding: '40px', textAlign: 'center', color: '#999' }}>
-                                No hay productos registrados.
+                                {productSearch ? 'No encontramos productos con ese nombre.' : 'No hay productos registrados.'}
                             </div>
                         )}
-                    </div>
+                    </div></>}
                 </>
             ) : (
-                <div style={{
+                <div className="admin-orders-surface" style={{
                     backgroundColor: 'white',
                     borderRadius: 'var(--radius-md)',
                     boxShadow: 'var(--shadow-sm)',
                     overflow: 'hidden',
                     position: 'relative'
                 }}>
-                    <div className="no-print button-group" style={{ padding: '15px', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '10px', borderBottom: '1px solid #eee' }}>
+                    <div className="no-print button-group admin-order-actions" style={{ padding: '15px', display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '10px', borderBottom: '1px solid #eee' }}>
                         <button
                             onClick={handleAddOrder}
                             className="btn btn-primary btn-mobile-full"
@@ -1479,7 +1435,7 @@ const AdminDashboard = () => {
                 /* MOBILE STYLES */
                 .orders-mobile { display: none; }
 
-                @media (max-width: 480px) {
+                @media (max-width: 767px) {
                     /* Container override */
                     .container { width: 100% !important; padding: 16px 14px !important; box-sizing: border-box !important; }
                     
