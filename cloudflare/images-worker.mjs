@@ -10,7 +10,7 @@ async function authorized(req) {
   const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({idToken:match[1]})});
   if (!response.ok) return false;
   const body = await response.json();
-  return Array.isArray(body.users) && body.users.length === 1 && Boolean(body.users[0].localId);
+  return Array.isArray(body.users) && body.users.length === 1 && body.users[0].localId === 'b0wQzyieSKSBIhKj9dzbpd8Oi7n1';
 }
 
 export default {async fetch(request, env) {
