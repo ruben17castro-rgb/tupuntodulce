@@ -18,6 +18,7 @@ service cloud.firestore {
           oldPacks[idx].id == newPacks[idx].id
           && oldPacks[idx].name == newPacks[idx].name
           && oldPacks[idx].price == newPacks[idx].price
+          && newPacks[idx].diff(oldPacks[idx]).affectedKeys().hasOnly(['stock'])
           && newPacks[idx].stock is int
           && newPacks[idx].stock >= 0
           && newPacks[idx].stock <= oldPacks[idx].stock
@@ -60,13 +61,15 @@ service cloud.firestore {
       allow read: if true;
       allow create, delete: if isAdmin();
       allow update: if isAdmin()
-        || (
+        || (resource.data.get('activo', true) == true && resource.data.get('hasPacks', false) == false
+          &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
           && request.resource.data.stock is int
           && request.resource.data.stock >= 0
-          && request.resource.data.stock <= resource.data.stock
+          && request.resource.data.stock < resource.data.stock
         )
-        || (
+        || (resource.data.get('activo', true) == true && resource.data.get('hasPacks', false) == true
+          &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['packs'])
           && packsOnlyLowerStock(resource.data.packs, request.resource.data.packs)
         );
