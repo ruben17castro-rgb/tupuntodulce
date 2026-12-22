@@ -60,19 +60,7 @@ service cloud.firestore {
     match /productos/{id} {
       allow read: if true;
       allow create, delete: if isAdmin();
-      allow update: if isAdmin()
-        || (resource.data.get('activo', true) == true && resource.data.get('hasPacks', false) == false
-          &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
-          && request.resource.data.stock is int
-          && request.resource.data.stock >= 0
-          && request.resource.data.stock < resource.data.stock
-        )
-        || (resource.data.get('activo', true) == true && resource.data.get('hasPacks', false) == true
-          &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['packs'])
-          && packsOnlyLowerStock(resource.data.packs, request.resource.data.packs)
-        );
+      allow update: if isAdmin();
     }
 
     // Configuración global (WhatsApp, datos bancarios): lectura pública, escritura solo admin.
@@ -83,7 +71,7 @@ service cloud.firestore {
 
     // Pedidos: el cliente puede crear. Leer/editar/eliminar solo admin.
     match /pedidos/{id} {
-      allow create: if true;
+      allow create: if isAdmin();
       allow read, update, delete: if isAdmin();
     }
 
