@@ -3,6 +3,12 @@ export const ORDER_STATUSES = [
     ['listo', 'Listo'], ['entregado', 'Entregado'], ['cancelado', 'Cancelado']
 ];
 
+const STATUS_COLORS = { pendiente: '#805500', confirmado: '#24559a', preparacion: '#7541a2', listo: '#07666d', entregado: '#185d32', cancelado: '#9e2222' };
+export function reportOrderStatus(status) {
+    const key = typeof status === 'string' && status.trim() ? status.trim() : 'pendiente';
+    return { label: (ORDER_STATUSES.find(([value]) => value === key)?.[1] || key).toLocaleUpperCase('es-CL'), color: Object.hasOwn(STATUS_COLORS, key) ? STATUS_COLORS[key] : '#374151' };
+}
+
 const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
 
 export function filterAdminOrders(orders, { search = '', status = '', deliveryDate = '', showArchived = false } = {}) {
