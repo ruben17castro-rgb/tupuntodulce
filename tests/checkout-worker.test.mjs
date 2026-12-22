@@ -6,7 +6,7 @@ const root='projects/tu-punto-dulce-web/databases/(default)/documents';
 const product=`${root}/productos/p`;
 const order=id=>`${root}/pedidos/${id}`;
 const id='abcdefghijklmnopqrst';
-const input={customerName:'Cliente',customerPhone:'+56912345678',deliveryDate:'2026-12-22',deliveryTime:'14:00',items:[{productId:'p',quantity:1}]};
+const input={customerName:'Cliente',customerPhone:'+56912345678',deliveryDate:'2026-12-22',deliveryTime:'14:00',total:500,items:[{productId:'p',quantity:1}]};
 const copy=x=>structuredClone(x);
 function mockDatabase() {
   const docs=new Map([[product,{nombre:{stringValue:'Galleta'},precio:{integerValue:'500'},stock:{integerValue:'1'},activo:{booleanValue:true}}]]);
