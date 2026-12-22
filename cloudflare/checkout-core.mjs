@@ -44,5 +44,6 @@ export function prepareOrder(input, products) {
     items.push({ id: selectedPack ? `${id}_pack_${selectedPack.id}` : id, productId: id, name, price, quantity: qty, selectedPack });
     updates.set(id, product);
   }
+  if (!Number.isSafeInteger(input.total) || input.total !== total) throw new CheckoutError('price', 'Los precios cambiaron. Actualiza la página y revisa tu pedido.');
   return { updates, order: { clienteNombre: customerName, clienteTelefono: customerPhone, fechaEntrega: deliveryDate, horaEntrega: deliveryTime, comentarios: comments, items, total, estado: 'pendiente' } };
 }
