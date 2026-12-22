@@ -16,3 +16,9 @@ test('no mezcla personas diferentes con teléfono compartido y protege el conten
   assert.equal(groupCustomerOrders(orders).length,2);
   const html=customerReportHtml(orders,'2026-12'); assert.ok(html.includes('Ana &lt;img&gt;')); assert.ok(!html.includes('Ana <img>'));
 });
+test('destaca solo los pedidos entregados sin alterar productos ni cantidades', () => {
+  const orders=[{...base,id:'1',customerName:'Ana',status:'entregado'}, {...base,id:'2',customerName:'Luis',status:'pendiente'}];
+  const html=customerReportHtml(orders,'2026-12');
+  assert.equal((html.match(/✓ ENTREGADO/g) || []).length,1);
+  assert.equal((html.match(/Casita navideña x2/g) || []).length,2);
+});
