@@ -322,7 +322,7 @@ export const submitOrderWithStockFirebase = async (orderData, orderId) => {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-        if (result.code === 'stock' || result.code === 'invalid') throw new StockError(result.error || 'Revisa tu carrito.');
+        if (result.code === 'stock' || result.code === 'invalid' || result.code === 'price') throw new StockError(result.error || 'Revisa tu carrito.');
         throw new Error('No se pudo confirmar el pedido.');
     }
     return result;
