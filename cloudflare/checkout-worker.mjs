@@ -45,7 +45,7 @@ export async function processOrder(binding, requestId, input) {
   if (ids.length > 100 || ids.some(id => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id))) throw new CheckoutError('invalid','Revisa los productos del pedido.');
   const orderName = `${root}/pedidos/${requestId}`;
   // A stable id is reused for retries; the canonical input is kept private in the order.
-  const requestData = JSON.stringify({customerName:input.customerName, customerPhone:input.customerPhone, deliveryDate:input.deliveryDate, deliveryTime:input.deliveryTime, comments:input.comments || '', items:input.items.map(x=>({productId:x.productId,quantity:x.quantity,packId:x.selectedPack?.id || null}))});
+  const requestData = JSON.stringify({customerName:input.customerName, customerPhone:input.customerPhone, deliveryDate:input.deliveryDate, deliveryTime:input.deliveryTime, comments:input.comments || '', total:input.total, items:input.items.map(x=>({productId:x.productId,quantity:x.quantity,packId:x.selectedPack?.id || null}))});
   for (let attempt=0; attempt<3; attempt++) {
     const transaction = (await rpc(binding,'beginTransaction',{})).transaction;
     try {
@@ -98,7 +98,7 @@ export default { async fetch(request,env) {
     const {requestId,order} = JSON.parse(text);
     return json(await processOrder(env.FIRESTORE,requestId,order));
   } catch(error) {
-    if (error instanceof CheckoutError) return json({error:error.message,code:error.code},error.code === 'stock' || error.code === 'conflict' ? 409 : 400);
+    if (error instanceof CheckoutError) return json({error:error.message,code:error.code},['stock','price','conflict'].includes(error.code) ? 409 : 400);
     console.error('checkout_error',error.firestoreStatus || error.name);
     return json({error:'No se pudo confirmar el pedido. Inténtalo nuevamente.'},503);
   }
