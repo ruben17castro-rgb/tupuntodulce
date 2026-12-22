@@ -47,16 +47,38 @@
   .admin-order-filters label { margin-top:0; color:#526b68; font-weight:650; }
   .admin-order-filters input[type=checkbox] { width:auto; margin:0; }
   .admin-order-filters input:not([type=checkbox]),.admin-order-filters select,.order-status { min-height:44px; background:white; border-radius:10px !important; border-color:#cddbd6 !important; }
-  .order-status-control { margin-top:6px; }
+  .order-status-control { margin-top:8px; display:grid; gap:5px; }
+  .order-status-label { color:#5a706d; font-size:12px; font-weight:600; }
+  .order-status-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .order-status-button,.order-status-advance { min-height:44px; border-radius:11px; padding:8px 10px; font-size:.8rem; font-weight:700; cursor:pointer; }
+  .order-status-button { border:1px solid currentColor; display:inline-flex; align-items:center; gap:7px; }
+  .order-status-advance { color:#fff; background:#08766f; border:1px solid #08766f; }
+  .order-status-button:disabled,.order-status-advance:disabled,.order-state-option:disabled { opacity:.55; cursor:not-allowed; }
+  .order-status-dot { width:10px; height:10px; border-radius:50%; background:currentColor; flex:none; }
+  .order-state-dialog { padding:0; border:0; border-radius:20px; width:min(420px,calc(100vw - 32px)); max-height:min(85vh,720px); color:#193839; box-shadow:0 16px 50px #142f2c50; }
+  .order-state-dialog::backdrop { background:rgba(19,38,35,.52); }
+  .order-state-sheet { padding:22px; background:#fffdfa; }
+  .order-state-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  .order-state-heading h2 { font-size:1.35rem; margin:0; color:#193839; }
+  .order-state-heading p { margin:5px 0 0; color:#657772; font-size:.9rem; }
+  .order-state-close { min-width:44px; min-height:44px; border:0; border-radius:10px; background:#f0f3ef; color:#365550; font-size:25px; cursor:pointer; }
+  .order-state-help { margin:12px 0; font-size:.82rem; color:#60716d; }
+  .order-state-list { display:grid; gap:7px; }
+  .order-state-option { min-height:48px; display:flex; align-items:center; gap:10px; width:100%; padding:10px 12px; text-align:left; border:1px solid #dde6df; border-radius:11px; font-size:.95rem; font-weight:650; cursor:pointer; }
+  .order-state-selected { margin-left:auto; font-size:.8rem; font-weight:750; }
+  .order-status-button:focus-visible,.order-status-advance:focus-visible,.order-state-dialog button:focus-visible { outline:3px solid #e4a14f; outline-offset:2px; }
   .order-status { color:#285552; font-weight:650; max-width:190px; }
   .status-pendiente { background:#fff4dd !important; color:#865200; }
-  .status-confirmado,.status-listo { background:#e4f4ee !important; color:#08665d; }
-  .status-preparacion { background:#e7f0fa !important; color:#285d87; }
+  .status-confirmado { background:#e7f0fa !important; color:#285d87; }
+  .status-preparacion { background:#f1e9f9 !important; color:#70459d; }
+  .status-listo { background:#e4f4ee !important; color:#08665d; }
   .status-entregado { background:#e8f4e5 !important; color:#356b33; }
   .status-cancelado { background:#fbe9e5 !important; color:#913d32; }
   .seccion-configuracion { border:1px solid #ece5da; border-radius:18px !important; padding:24px !important; }
   .report-area { border-radius:0 0 18px 18px; }
   @media (max-width:767px) {
+    .order-state-dialog { position:fixed; inset:auto 0 0; width:100%; max-width:none; max-height:85dvh; margin:0; border-radius:20px 20px 0 0; }
+    .order-state-sheet { padding:20px 20px max(20px,env(safe-area-inset-bottom)); }
     .admin-shell { padding:18px 14px !important; }
     .admin-header { align-items:flex-start; gap:12px; }
     .admin-header-actions { justify-content:flex-end; }

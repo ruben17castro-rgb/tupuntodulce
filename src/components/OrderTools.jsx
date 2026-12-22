@@ -1,14 +1,50 @@
-import React from 'react';
-import { ORDER_STATUSES, upcomingDeliveries, lowStockItems } from '../utils/adminOrders';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ORDER_STATUSES, nextOrderStatus, upcomingDeliveries, lowStockItems } from '../utils/adminOrders';
 import { receivedDateKey } from '../utils/orderReport';
 
 const input = { padding: '9px 10px', border: '1px solid #cbd5e1', borderRadius: '7px', fontSize: '14px', minWidth: 0 };
 export function OrderStatusSelect({ order, onChange, busy }) {
-    return <label className="order-status-control" style={{ display: 'inline-flex', flexDirection: 'column', gap: 3, fontSize: '12px', color: '#475569' }}>Estado
-        <select className={`order-status status-${order.status || 'pendiente'}`} aria-label={`Estado de pedido de ${order.customerName || 'cliente'}`} style={input} value={ORDER_STATUSES.some(([value]) => value === order.status) ? order.status : 'pendiente'} onChange={e => onChange(order, e.target.value)} disabled={busy || order.archived}>
-            {ORDER_STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-    </label>;
+    const [open, setOpen] = useState(false);
+    const dialog = useRef(null);
+    const saving = useRef(false);
+    const selected = order.status || 'pendiente';
+    const label = ORDER_STATUSES.find(([value]) => value === selected)?.[1] || selected;
+    const next = nextOrderStatus(selected);
+    const nextLabel = ORDER_STATUSES.find(([value]) => value === next)?.[1];
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const element = dialog.current;
+        element.showModal();
+        return () => { if (element.open) element.close(); };
+    }, [open]);
+
+    const changeStatus = async value => {
+        if (busy || order.archived || saving.current || value === selected) { setOpen(false); return; }
+        saving.current = true;
+        setOpen(false);
+        try { await onChange(order, value); } finally { saving.current = false; }
+    };
+
+    return <div className="order-status-control">
+        <span className="order-status-label">Estado del pedido</span>
+        <div className="order-status-actions">
+            <button type="button" className={`order-status-button status-${selected}`} onClick={() => setOpen(true)} disabled={busy || order.archived} aria-label={`Cambiar estado del pedido de ${order.customerName || 'cliente'}. Actual: ${label}`} aria-haspopup="dialog">
+                <span className="order-status-dot" aria-hidden="true" />{label}<span aria-hidden="true">⌄</span>
+            </button>
+            {next && <button type="button" className="order-status-advance" onClick={() => changeStatus(next)} disabled={busy || order.archived} aria-label={`Avanzar pedido de ${order.customerName || 'cliente'} a ${nextLabel}`} title={`Avanzar a ${nextLabel}`}>Avanzar <span aria-hidden="true">→</span></button>}
+        </div>
+        {open && createPortal(<dialog ref={dialog} className="order-state-dialog" aria-labelledby={`order-state-title-${order.id}`} onCancel={event => { event.preventDefault(); setOpen(false); }} onClick={event => { if (event.target === event.currentTarget) setOpen(false); }}>
+            <div className="order-state-sheet">
+                <div className="order-state-heading"><div><h2 id={`order-state-title-${order.id}`}>Cambiar estado</h2><p>Pedido de {order.customerName || 'cliente'}</p></div><button type="button" className="order-state-close" onClick={() => setOpen(false)} aria-label="Cerrar selector">×</button></div>
+                <p className="order-state-help">El estado se aplica a todo el pedido.</p>
+                <div className="order-state-list">{ORDER_STATUSES.map(([value, text]) => <button type="button" key={value} className={`order-state-option status-${value}`} onClick={() => changeStatus(value)} disabled={busy || order.archived} aria-current={value === selected ? 'true' : undefined}>
+                    <span className="order-status-dot" aria-hidden="true" /><span>{text}</span>{value === selected && <span className="order-state-selected">Actual ✓</span>}
+                </button>)}</div>
+            </div>
+        </dialog>, document.body)}
+    </div>;
 }
 
 export default function OrderTools({ allOrders, products, sync, search, setSearch, status, setStatus, deliveryDate, setDeliveryDate, showArchived, setShowArchived, newCount, dismissNew, openProducts }) {
