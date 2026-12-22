@@ -4,7 +4,7 @@ import { useProducts } from '../context/ProductContextCore';
 import { useCart } from '../context/CartContextCore';
 import ProductCard from '../components/ProductCard';
 import { incrementPageViewsFirebase } from '../services/firebaseService';
-import heroPhoto from '../assets/galletas.webp';
+import heroPhoto from '../assets/galletas 4.webp';
 import './Storefront.css';
 const ProductDetailModal = lazy(() => import('../components/ProductDetailModal'));
 
