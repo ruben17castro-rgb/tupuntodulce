@@ -51,27 +51,8 @@ const CheckoutModal = () => {
         setSubmitting(true);
 
         try {
-            // Format WhatsApp Message safely
-            const productsList = (Array.isArray(cart) ? cart : [])
-                .filter(item => item && item.name)
-                .map(item => `- ${item.name} x${item.quantity || 1} (${((Number(item.price) || 0) * (item.quantity || 1)).toLocaleString('es-CL')})`)
-                .join('\n');
-
-            const totalStr = (Number(cartTotal) || 0).toLocaleString('es-CL');
             const cleanClientPhone = (formData.phone || '').toString().replace(/[^\d]/g, '');
             const fullPhoneForm = cleanClientPhone ? `+56${cleanClientPhone}` : `+56 ${formData.phone}`;
-            const message = encodeURIComponent(`*Hola Tu Punto Dulce, quiero hacer el siguiente pedido:*\n\n` +
-                `*Cliente:* ${formData.name || 'N/A'}\n` +
-                `*Teléfono:* ${fullPhoneForm}\n` +
-                `*Fecha Entrega:* ${formData.date || 'N/A'}\n` +
-                `*Hora:* ${formData.time || 'N/A'}\n` +
-                (formData.comments ? `*Comentarios:* ${formData.comments}\n` : '') +
-                `\n*Pedido:*\n${productsList}\n\n` +
-                `*TOTAL:* $${totalStr}`);
-
-            // Clean WhatsApp number to only contain digits
-            const cleanPhone = (whatsappNumber || '').toString().replace(/[^\d]/g, '');
-            const finalUrl = `https://wa.me/${cleanPhone}?text=${message}`;
 
             // La reserva de stock y el pedido se confirman en una sola transacción.
             const orderData = {
@@ -94,8 +75,17 @@ const CheckoutModal = () => {
             if (!pendingOrder.current || pendingOrder.current.signature !== signature) {
                 pendingOrder.current = { signature, id: createOrderId() };
             }
-            await submitOrderWithStockFirebase(orderData, pendingOrder.current.id);
+            const confirmed = await submitOrderWithStockFirebase(orderData, pendingOrder.current.id);
             pendingOrder.current = null;
+
+            const productsList = confirmed.items.map(item => `- ${item.name} x${item.quantity} (${(item.price * item.quantity).toLocaleString('es-CL')})`).join('\n');
+            const message = encodeURIComponent(`*Hola Tu Punto Dulce, quiero hacer el siguiente pedido:*\n\n` +
+                `*Cliente:* ${formData.name || 'N/A'}\n*Teléfono:* ${fullPhoneForm}\n` +
+                `*Fecha Entrega:* ${formData.date || 'N/A'}\n*Hora:* ${formData.time || 'N/A'}\n` +
+                (formData.comments ? `*Comentarios:* ${formData.comments}\n` : '') +
+                `\n*Pedido:*\n${productsList}\n\n*TOTAL:* $${Number(confirmed.total).toLocaleString('es-CL')}`);
+            const cleanPhone = (whatsappNumber || '').toString().replace(/[^\d]/g, '');
+            const finalUrl = `https://wa.me/${cleanPhone}?text=${message}`;
 
             // 2. Clear cart and close modal BEFORE navigating away!
             clearCart();
