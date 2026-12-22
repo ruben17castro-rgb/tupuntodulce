@@ -3,6 +3,13 @@ export const ORDER_STATUSES = [
     ['listo', 'Listo'], ['entregado', 'Entregado'], ['cancelado', 'Cancelado']
 ];
 
+export function nextOrderStatus(status) {
+    const sequence = ['pendiente', 'confirmado', 'preparacion', 'listo', 'entregado'];
+    const current = status || 'pendiente';
+    const index = sequence.indexOf(current);
+    return index >= 0 && index < sequence.length - 1 ? sequence[index + 1] : null;
+}
+
 const STATUS_COLORS = { pendiente: '#805500', confirmado: '#24559a', preparacion: '#7541a2', listo: '#07666d', entregado: '#185d32', cancelado: '#9e2222' };
 export function reportOrderStatus(status) {
     const key = typeof status === 'string' && status.trim() ? status.trim() : 'pendiente';
