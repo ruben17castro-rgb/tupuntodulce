@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { db, firebaseConfig } from "../firebase/config";
 import { readProductImages, additionalProductImages } from '../utils/productImages';
-import { planStockUpdates, StockError } from './checkoutStock';
+import { StockError } from './checkoutStock';
 
 const PRODUCTS_COLLECTION = "productos";
 const ORDERS_COLLECTION = "pedidos";
@@ -316,28 +316,16 @@ export const createOrderId = () => doc(collection(db, ORDERS_COLLECTION)).id;
 
 export const submitOrderWithStockFirebase = async (orderData, orderId) => {
     if (!orderId || !Array.isArray(orderData.items) || !orderData.items.length) throw new StockError('Tu carrito está vacío.');
-    const ids = [...new Set(orderData.items.map(item => String(item.productId || '')))];
-    if (ids.some(id => !id)) throw new StockError('Revisa tu carrito.');
-    const orderRef = doc(db, ORDERS_COLLECTION, orderId);
-    return runTransaction(db, async transaction => {
-        const refs = ids.map(id => doc(db, PRODUCTS_COLLECTION, id));
-        const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
-        const products = new Map(snapshots.map((snapshot, index) => [ids[index], snapshot.exists() ? snapshot.data() : null]));
-        const updates = planStockUpdates(orderData.items, products);
-        for (let i = 0; i < refs.length; i++) transaction.update(refs[i], updates.get(ids[i]));
-        transaction.set(orderRef, {
-            clienteNombre: orderData.customerName || '',
-            clienteTelefono: orderData.customerPhone || '',
-            fechaEntrega: orderData.deliveryDate || '',
-            horaEntrega: orderData.deliveryTime || '',
-            comentarios: orderData.comments || '',
-            items: orderData.items,
-            total: Number(orderData.total) || 0,
-            creadoEn: serverTimestamp(),
-            estado: 'pendiente'
-        });
-        return orderId;
+    const response = await fetch('https://tupuntodulce-pedidos.stacker-check.workers.dev/pedido', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId: orderId, order: orderData })
     });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        if (result.code === 'stock' || result.code === 'invalid') throw new StockError(result.error || 'Revisa tu carrito.');
+        throw new Error('No se pudo confirmar el pedido.');
+    }
+    return result;
 };
 
 export const saveOrderFirebase = async (orderData, orderId) => {
