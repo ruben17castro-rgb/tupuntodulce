@@ -378,6 +378,7 @@ const AdminDashboard = () => {
                 const client = `${order.customerName}\n${order.customerPhone}`;
                 const delivery = `${order.deliveryDate}\n${order.deliveryTime}`;
                 let details = `${order._reportItemName} x${order._reportItemQuantity}`;
+                if (order.status === 'entregado') details += '\n[ENTREGADO]';
                 if (order.comments) {
                     details += `\nNotas: ${order.comments}`;
                 }
@@ -494,6 +495,7 @@ const AdminDashboard = () => {
                 const client = `<strong>${escapeHtml(order.customerName)}</strong><br><span style="color:#777">${escapeHtml(order.customerPhone)}</span>`;
                 const delivery = `${escapeHtml(order.deliveryDate)}<br><strong style="color:${headerColorHex}">${escapeHtml(order.deliveryTime)}</strong>`;
                 let details = `<strong>${escapeHtml(order._reportItemName)} x${order._reportItemQuantity}</strong>`;
+                if (order.status === 'entregado') details += '<div class="delivered">✓ ENTREGADO</div>';
                 if (order.comments) {
                     details += `<div style="margin-top:5px;font-size:0.85em;color:#666;font-style:italic">Notas: ${escapeHtml(order.comments)}</div>`;
                 }
@@ -545,6 +547,7 @@ const AdminDashboard = () => {
                     <style>
                         body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 13px; color: #333; margin: 40px; }
                         .report-back { border: 0; border-radius: 8px; background: #3AAFA9; color: white; font-weight: 600; padding: 12px 16px; margin-bottom: 20px; cursor: pointer; }
+                        .delivered { display: inline-block; margin-top: 4px; padding: 2px 5px; border: 1px solid #247143; border-radius: 3px; color: #185d32; font-size: 10px; font-weight: bold; }
                         @media print {
                             body { margin: 0; padding: 20px; }
                             .no-print { display: none; }
@@ -1191,6 +1194,7 @@ const AdminDashboard = () => {
                                                             </td>
                                                             <td style={{ padding: '12px', verticalAlign: 'top', border: 'none' }}>
                                                                 <strong>{order._reportItemName} x{order._reportItemQuantity}</strong>
+                                                                {order.status === 'entregado' && <div className="report-delivered">✓ ENTREGADO</div>}
                                                                 {order.comments && (
                                                                     <div style={{ marginTop: '5px', fontSize: '0.85em', color: '#666', fontStyle: 'italic' }}>
                                                                         Notas: {order.comments}
@@ -1215,6 +1219,7 @@ const AdminDashboard = () => {
                                                         <div><span className="label">Teléfono:</span> {order.customerPhone}</div>
                                                         <div><span className="label">Entrega:</span> {order.deliveryDate} a las <strong style={{ color: headerColor }}>{order.deliveryTime}</strong></div>
                                                         <div><span className="label">Producto:</span> <strong>{order._reportItemName} x{order._reportItemQuantity}</strong></div>
+                                                        {order.status === 'entregado' && <div className="report-delivered">✓ ENTREGADO</div>}
                                                         {order.comments && (
                                                             <div><span className="label">Notas:</span> <span style={{ fontStyle: 'italic' }}>{order.comments}</span></div>
                                                         )}
@@ -1571,6 +1576,7 @@ const AdminDashboard = () => {
                 }
 
                 /* ESTILOS REPORTE RESPONSIVE */
+                .report-delivered { display: inline-block; margin-top: 4px; padding: 2px 5px; border: 1px solid #247143; border-radius: 3px; color: #185d32; font-size: 10px; font-weight: bold; }
                 .tabla-wrapper {
                     overflow-x: auto;
                     -webkit-overflow-scrolling: touch;
