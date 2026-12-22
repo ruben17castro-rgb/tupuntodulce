@@ -1,17 +1,20 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { ShoppingBag, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useProducts } from '../context/ProductContextCore';
-import { useCart } from '../context/CartContextCore';
 import ProductCard from '../components/ProductCard';
 import { incrementPageViewsFirebase } from '../services/firebaseService';
-import heroPhoto from '../assets/galletas 4.webp';
+import cookiePhoto from '../assets/galletas 4.webp';
+import rollPhoto from '../assets/rollitos.webp';
+import alfajorPhoto from '../assets/alfajor.webp';
 import './Storefront.css';
 const ProductDetailModal = lazy(() => import('../components/ProductDetailModal'));
+const heroPhotos = [cookiePhoto, rollPhoto, alfajorPhoto];
 
 const Home = () => {
     const { products, loading, loadError, syncError, retryProducts } = useProducts();
-    const { cartCount, cartTotal, toggleCart, isCartOpen, isCheckoutOpen } = useCart();
     const [selectedId, setSelectedId] = useState(null);
+    const [heroImage, setHeroImage] = useState({ current: 0, previous: null });
+    const currentHeroIndex = heroImage.current;
     const safeProducts = Array.isArray(products) ? products : [];
     const selectedProduct = safeProducts.find(product => product.id === selectedId) || null;
     const availableProducts = safeProducts.filter(p => p && p.id && p.active);
@@ -24,8 +27,23 @@ const Home = () => {
         }
     }, []);
 
+    useEffect(() => {
+        let active = true;
+        const timer = window.setInterval(() => {
+            if (document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const offset = 1 + Math.floor(Math.random() * (heroPhotos.length - 1));
+            const next = (currentHeroIndex + offset) % heroPhotos.length;
+            const image = new Image();
+            image.onload = () => {
+                if (active) setHeroImage({ current: next, previous: currentHeroIndex });
+            };
+            image.src = heroPhotos[next];
+        }, 8000);
+        return () => { active = false; window.clearInterval(timer); };
+    }, [currentHeroIndex]);
+
     return (
-        <div className={`storefront${cartCount > 0 ? ' has-mobile-cart' : ''}`}>
+        <div className="storefront">
             <section className="store-hero">
                 <div className="store-hero-copy">
                     <span className="store-eyebrow">Hecho con cariño para ti</span>
@@ -33,8 +51,9 @@ const Home = () => {
                     <p>Descubre nuestras creaciones y elige tus favoritas.</p>
                     <a href="#catalog" className="store-primary-link">Ver productos <ArrowRight size={18} aria-hidden="true" /></a>
                 </div>
-                <div className="store-hero-photo">
-                    <img src={heroPhoto} alt="Galletas decoradas de Tu Punto Dulce" fetchPriority="high" />
+                <div className="store-hero-photo" aria-hidden="true">
+                    {heroImage.previous !== null && <img key={heroImage.previous} src={heroPhotos[heroImage.previous]} alt="" />}
+                    <img key={heroImage.current} className={heroImage.previous !== null ? 'store-hero-image-new' : ''} src={heroPhotos[heroImage.current]} alt="" fetchPriority="high" />
                 </div>
             </section>
 
@@ -55,10 +74,6 @@ const Home = () => {
                     {availableProducts.map(product => <ProductCard key={String(product.id)} product={product} onSelect={() => setSelectedId(product.id)} />)}
                 </div>}
             </section>
-            {cartCount > 0 && !isCartOpen && !isCheckoutOpen && !selectedProduct && <button className="store-mobile-cart" onClick={toggleCart}>
-                <span><ShoppingBag size={20} aria-hidden="true" /> Ver mi pedido <span className="store-mobile-count">{cartCount}</span></span>
-                <strong>{new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(cartTotal)}</strong>
-            </button>}
             {selectedProduct && <Suspense fallback={null}><ProductDetailModal key={selectedProduct.id} product={selectedProduct} onClose={() => setSelectedId(null)} /></Suspense>}
         </div>
     );
