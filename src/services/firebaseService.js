@@ -13,9 +13,10 @@ import {
     runTransaction,
     serverTimestamp
 } from "firebase/firestore";
-import { db, firebaseConfig } from "../firebase/config";
+import { db, firebaseConfig, appCheckHeaders } from "../firebase/config";
 import { readProductImages, additionalProductImages } from '../utils/productImages';
-import { planStockUpdates, StockError } from './checkoutStock';
+import { buildReservations, planStockUpdates, StockError } from './checkoutStock';
+import { normalizeOrder } from '../utils/normalizeOrder';
 
 const PRODUCTS_COLLECTION = "productos";
 const ORDERS_COLLECTION = "pedidos";
@@ -38,7 +39,7 @@ export const getProductSummaries = async (signal) => {
     const url = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents:runQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
     const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...await appCheckHeaders() },
         signal,
         body: JSON.stringify({ structuredQuery: {
             from: [{ collectionId: PRODUCTS_COLLECTION }],
@@ -62,7 +63,7 @@ export const getProductPhotos = async (id, signal) => {
     const params = new URLSearchParams({ key: firebaseConfig.apiKey });
     params.append('mask.fieldPaths', 'imagen');
     params.append('mask.fieldPaths', 'imagenesAdicionales');
-    const response = await fetch(`${base}?${params}`, { signal });
+    const response = await fetch(`${base}?${params}`, { signal, headers: await appCheckHeaders() });
     if (!response.ok) throw new Error(`No se pudieron cargar las fotos (${response.status})`);
     const document = await response.json();
     const fields = document.fields || {};
@@ -324,7 +325,7 @@ export const submitOrderWithStockFirebase = async (orderData, orderId) => {
         const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
         const products = new Map(snapshots.map((snapshot, index) => [ids[index], snapshot.exists() ? snapshot.data() : null]));
         const updates = planStockUpdates(orderData.items, products);
-        for (let i = 0; i < refs.length; i++) transaction.update(refs[i], updates.get(ids[i]));
+        for (let i = 0; i < refs.length; i++) transaction.update(refs[i], { ...updates.get(ids[i]), ultimoPedido: orderId });
         transaction.set(orderRef, {
             clienteNombre: orderData.customerName || '',
             clienteTelefono: orderData.customerPhone || '',
@@ -332,6 +333,7 @@ export const submitOrderWithStockFirebase = async (orderData, orderId) => {
             horaEntrega: orderData.deliveryTime || '',
             comentarios: orderData.comments || '',
             items: orderData.items,
+            reservas: buildReservations(orderData.items),
             total: Number(orderData.total) || 0,
             creadoEn: serverTimestamp(),
             estado: 'pendiente'
@@ -377,19 +379,7 @@ export const subscribeToOrders = (callback, onStatus = () => {}) => {
                 createdAt = data.creadoEn.toDate();
             }
 
-            return {
-                id: doc.id,
-                customerName: data.clienteNombre,
-                customerPhone: data.clienteTelefono,
-                deliveryDate: data.fechaEntrega,
-                deliveryTime: data.horaEntrega,
-                comments: data.comentarios,
-                items: data.items,
-                total: data.total,
-                createdAt: createdAt,
-                status: data.estado,
-                archived: data.archivado === true
-            };
+            return normalizeOrder(doc.id, data, createdAt);
         });
         callback(orders, snapshot.metadata);
     }, (error) => {

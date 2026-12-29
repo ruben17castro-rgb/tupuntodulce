@@ -175,6 +175,7 @@ const CheckoutModal = () => {
                             type="text"
                             name="name"
                             required
+                            maxLength={120}
                             value={formData.name}
                             onChange={handleChange}
                             placeholder="Ej: Juan Pérez"
@@ -202,6 +203,7 @@ const CheckoutModal = () => {
                                 type="tel"
                                 name="phone"
                                 required
+                                maxLength={20}
                                 value={formData.phone}
                                 onChange={handleChange}
                                 placeholder="9 1234 5678"
@@ -240,6 +242,7 @@ const CheckoutModal = () => {
                         <textarea
                             name="comments"
                             rows="3"
+                            maxLength={1000}
                             value={formData.comments}
                             onChange={handleChange}
                             placeholder="Dedicatoria, alergias, etc."

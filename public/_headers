@@ -1,0 +1,6 @@
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-xETavOMMCHwI41ww75F/ITS+r7Zw0qjzfRjdjF4B1bE=' https://cdnjs.cloudflare.com/ajax/libs/jspdf/ https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/ https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://*.googleapis.com https://www.google.com/recaptcha/ https://tupuntodulce-fotos.stacker-check.workers.dev; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://tu-punto-dulce-web.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
