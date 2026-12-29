@@ -35,3 +35,15 @@ export function planStockUpdates(items, productData) {
     }
     return updates;
 }
+
+// Cantidades por producto que respaldan el descuento de stock. Las reglas de
+// Firestore exigen que coincidan con lo que baja cada producto o pack.
+export function buildReservations(items) {
+    const reservations = {};
+    for (const item of items) {
+        const product = (reservations[String(item.productId)] ||= {});
+        const key = item.selectedPack?.id != null ? String(item.selectedPack.id) : 'unidad';
+        product[key] = (product[key] || 0) + Number(item.quantity);
+    }
+    return reservations;
+}

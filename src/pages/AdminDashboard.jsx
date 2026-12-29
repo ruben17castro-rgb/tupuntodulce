@@ -10,6 +10,8 @@ import { filterAdminOrders, reportOrderStatus } from '../utils/adminOrders';
 import './AdminDashboard.css';
 import { customerReportHtml } from '../utils/customerReport';
 import { receivedDateKey, filterOrdersByReceivedDate } from '../utils/orderReport';
+import { orderPriceWarnings } from '../utils/orderPriceCheck';
+import { PRINT_SCRIPT } from '../utils/printScript';
 import { useAuth } from '../context/AuthContext';
 import {
     subscribeToPageViews,
@@ -596,13 +598,7 @@ const AdminDashboard = () => {
                     
                     ${reportData.productsList.length === 0 ? '<div style="padding: 40px; text-align: center; color: #999;">No hay pedidos en este período.</div>' : ''}
                     
-                    <script>
-                        window.onload = () => {
-                            setTimeout(() => {
-                                window.print();
-                            }, 500);
-                        }
-                    </script>
+                    <script>${PRINT_SCRIPT}</script>
                 </body>
             </html>
         `);
@@ -1283,6 +1279,7 @@ const AdminDashboard = () => {
                                             </td>
                                             <td style={{ padding: '15px', textAlign: 'right', fontWeight: 'bold' }}>
                                                 ${order.total.toLocaleString('es-CL')}
+                                                {orderPriceWarnings(order, products).map(warning => <div key={warning} role="note" style={{ color: '#a13c2b', fontSize: '0.8rem', fontWeight: 600 }}>⚠ {warning}</div>)}
                                             </td>
                                             <td className="no-print" style={{ padding: '15px', textAlign: 'right' }}>
                                                 <button
@@ -1338,6 +1335,7 @@ const AdminDashboard = () => {
                                 </div>
                                 <div className="moc-total">
                                     Total: ${order.total.toLocaleString('es-CL')}
+                                    {orderPriceWarnings(order, products).map(warning => <div key={warning} role="note" style={{ color: '#a13c2b', fontSize: '0.8rem', fontWeight: 600 }}>⚠ {warning}</div>)}
                                 </div>
                             </div>
                         ))}
